@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<!-- The page may load code only from its own folder and may not send data anywhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>חתימה על מסמך בקישור אחד</title>
+<meta name="description" content="שולחים מסמך PDF לחתימה בקישור אחד. המסמך מוצפן בדפדפן, והשרת שומר רק קובץ מוצפן שנמחק אחרי החתימה וההורדה.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<a class="skip" href="#main">דילוג לתוכן</a>
+
+<header class="top" id="top">
+  <div class="row">
+    <h1>חתימה על מסמך</h1>
+    <button class="btn small" id="restart" hidden>מסמך אחר</button>
+  </div>
+  <div class="hint-row">
+    <p id="hint" tabindex="-1" hidden></p>
+    <button class="btn small" id="addSpot" hidden>הוספת מקום חתימה</button>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <div id="home">
+    <p id="notice" class="notice" role="alert" tabindex="-1" hidden></p>
+    <h2 id="homeTitle" tabindex="-1">שולחים מסמך לחתימה בקישור אחד</h2>
+    <p>בוחרים קובץ PDF, מסמנים איפה צריך לחתום ושולחים קישור. מי שמקבל אותו רואה את המסמך, חותם, והמסמך החתום חוזר לכאן.</p>
+    <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+    <button class="btn primary" id="pick">בחירת מסמך PDF</button>
+    <p class="note">המסמך מוצפן במכשיר הזה לפני שהוא נשלח, והשרת שומר רק קובץ מוצפן שהוא לא יכול לקרוא. העותק שממתין לחתימה נמחק כשחותמים, העותק החתום נמחק אחרי שמורידים אותו, ומה שלא טופל נמחק מעצמו אחרי שבוע.</p>
+    <section id="sent" aria-labelledby="sentTitle" hidden>
+      <div class="sent-head">
+        <h3 id="sentTitle">מסמכים ששלחתי</h3>
+        <button class="btn small" id="sentRefresh">רענון</button>
+      </div>
+      <ul id="sentList"></ul>
+      <p class="fine">הרשימה שמורה רק בדפדפן הזה. את המסמך החתום מקבלים כאן, במכשיר שממנו נשלח הקישור.</p>
+    </section>
+    <h3 class="steps-title">איך זה עובד</h3>
+    <ol>
+      <li>מסמנים במסמך את מקום החתימה.</li>
+      <li>שולחים קישור אחד למי שצריך לחתום.</li>
+      <li>החותם פותח את הקישור וחותם באצבע, בעכבר או בהקלדת השם, והמסמך החתום מופיע אצלך.</li>
+    </ol>
+    <p class="fine access-note">אפשר להשתמש באתר גם במקלדת בלבד ועם קורא מסך. הפרטים ב<a href="/accessibility">הצהרת הנגישות</a>.</p>
+  </div>
+
+  <section id="work" aria-label="המסמך" hidden>
+    <div id="pages" dir="ltr"></div>
+  </section>
+</main>
+
+<div id="bar" role="region" aria-label="פעולות" hidden></div>
+
+<footer class="site" id="siteFooter">
+  <nav class="legal" aria-label="מידע על האתר">
+    <a href="/privacy">מדיניות פרטיות</a>
+    <a href="/terms">תנאי שימוש</a>
+    <a href="/accessibility">הצהרת נגישות</a>
+  </nav>
+</footer>
+
+<div class="sheet" id="padSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="padTitle" tabindex="-1">
+    <h2 id="padTitle">החתימה שלך</h2>
+    <div class="modes" role="group" aria-label="איך לחתום">
+      <button class="btn small" id="padModeDraw" aria-pressed="true">ציור</button>
+      <button class="btn small" id="padModeType" aria-pressed="false">הקלדה</button>
+    </div>
+    <div id="padDraw">
+      <p>חותמים באצבע או בעכבר בתוך המסגרת. מי שלא יכול לצייר בוחר "הקלדה".</p>
+      <div id="padBox"><canvas id="padCanvas" role="img" aria-label="משטח לציור החתימה. כדי לחתום בלי לצייר בוחרים בהקלדה."></canvas></div>
+    </div>
+    <div id="padType" hidden>
+      <label for="padName">כותבים את השם המלא, והוא יופיע במסמך כחתימה</label>
+      <input id="padName" type="text" autocomplete="name" maxlength="60" dir="auto">
+      <div id="padTyped"><img id="padTypedImg" alt="" hidden></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="padOk">אישור</button>
+      <button class="btn" id="padClear">ניקוי</button>
+      <button class="btn" id="padCancel">ביטול</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sendSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sendTitle" aria-describedby="sendText" tabindex="-1">
+    <h2 id="sendTitle">הקישור מוכן</h2>
+    <p id="sendText">שולחים את הקישור למי שצריך לחתום. אחרי החתימה המסמך החתום יופיע אצלך, ברשימה "מסמכים ששלחתי".</p>
+    <label for="linkText" class="sr-only">הקישור לשליחה</label>
+    <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
+    <p class="fine">הקישור בתוקף לשבוע. כל מי שמחזיק בו יכול לפתוח את המסמך ולחתום עליו.</p>
+    <p id="linkNote" class="warn" hidden>הקישור הזה מקומי. הוא יעבוד אצל אחרים רק אחרי שהאתר יעלה לאינטרנט.</p>
+    <p id="keepNote" class="warn" hidden>הדפדפן הזה לא שומר נתונים, ולכן המסמך החתום לא יחזור לכאן. החותם יוכל לשמור עותק ולשלוח לך אותו.</p>
+    <div class="actions">
+      <button class="btn primary" id="sendShare">שיתוף הקישור</button>
+      <button class="btn" id="sendCopy">העתקת הקישור</button>
+      <button class="btn" id="sendClose">סיום</button>
+    </div>
+  </div>
+</div>
+
+<div id="busy" hidden></div>
+<div id="toast" hidden></div>
+<div id="live" class="sr-only" role="status" aria-live="polite"></div>
+
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script src="vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
