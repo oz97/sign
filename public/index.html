@@ -9,6 +9,7 @@
 <title>חתימה על מסמך בקישור אחד</title>
 <meta name="description" content="שולחים מסמך PDF לחתימה בקישור אחד. המסמך מוצפן בדפדפן, והשרת שומר רק קובץ מוצפן שנמחק אחרי החתימה וההורדה.">
 <link rel="stylesheet" href="style.css">
+<script src="a11y.js"></script>
 </head>
 <body>
 
@@ -17,7 +18,9 @@
 <header class="top" id="top">
   <div class="row">
     <h1>חתימה על מסמך</h1>
-    <button class="btn small" id="restart" hidden>מסמך אחר</button>
+    <div class="tools">
+      <button class="btn small" id="restart" hidden>מסמך אחר</button>
+    </div>
   </div>
   <div class="hint-row">
     <p id="hint" tabindex="-1" hidden></p>
@@ -47,7 +50,7 @@
       <li>שולחים קישור אחד למי שצריך לחתום.</li>
       <li>החותם פותח את הקישור וחותם באצבע, בעכבר או בהקלדת השם, והמסמך החתום מופיע אצלך.</li>
     </ol>
-    <p class="fine access-note">אפשר להשתמש באתר גם במקלדת בלבד ועם קורא מסך. הפרטים ב<a href="/accessibility">הצהרת הנגישות</a>.</p>
+    <p class="fine access-note">אפשר להשתמש באתר גם במקלדת בלבד ועם קורא מסך, ולשנות את התצוגה בכפתור "נגישות" שבראש הדף. הפרטים ב<a href="/accessibility">הצהרת הנגישות</a>.</p>
   </div>
 
   <section id="work" aria-label="המסמך" hidden>
@@ -107,7 +110,7 @@
 </div>
 
 <div id="busy" hidden></div>
-<div id="toast" hidden></div>
+<div id="toast" role="region" aria-label="הודעה" hidden></div>
 <div id="live" class="sr-only" role="status" aria-live="polite"></div>
 
 <script src="vendor/pdfjs/pdf.min.js"></script>

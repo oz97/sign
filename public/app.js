@@ -104,10 +104,26 @@ function closeSheet(id, focusTo) {
 let toastTimer = 0;
 function toast(text) {
   const t = $('toast');
-  t.textContent = text; t.hidden = false;
-  say(text);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+  t.textContent = '';
+  t.append(el('span', '', text));
+  t.hidden = false;
+  say(text);
+  // Chosen in the accessibility menu: a message stays on screen until it is closed.
+  if (document.documentElement.classList.contains('a11y-keep')) {
+    const shut = el('button', 'btn small', 'סגירת ההודעה');
+    shut.type = 'button';
+    shut.addEventListener('click', hideToast);
+    t.append(shut);
+  } else toastTimer = setTimeout(hideToast, 6000);
+}
+function hideToast() {
+  clearTimeout(toastTimer);
+  const t = $('toast'), inside = t.contains(document.activeElement);
+  t.hidden = true;
+  if (!inside) return;
+  const dialog = document.querySelector('.sheet:not([hidden]) .panel');
+  moveFocus(dialog || (S.mode === 'home' ? $('homeTitle') : firstAction()));
 }
 function baseName(name) {
   return (name || 'מסמך').replace(/\.pdf$/i, '').replace(/ - (לחתימה|חתום)$/, '');
@@ -517,15 +533,28 @@ function addSpotFromButton() {
   if (S.mode !== 'prepare') return;
   const top = Math.max(0, $('top').getBoundingClientRect().bottom);
   const bottom = $('bar').hidden ? innerHeight : Math.min(innerHeight, $('bar').getBoundingClientRect().top);
-  let best = null, most = 0;
+  const middle = (top + bottom) / 2;
+  let best = null, most = 0, near = null, gap = Infinity;
   for (const wrap of document.querySelectorAll('.page')) {
     const r = wrap.getBoundingClientRect();
     const seen = Math.min(r.bottom, bottom) - Math.max(r.top, top);
     if (seen > most) { most = seen; best = wrap; }
+    const away = Math.max(r.top - middle, middle - r.bottom, 0);
+    if (away < gap) { gap = away; near = wrap; }
   }
-  if (!best) return;
+  // With no page on screen (a small screen whose header fills it), the nearest page gets the
+  // spot, and the keyboard focus that follows brings it into view.
+  let y = middle;
+  if (best) {
+    const r = best.getBoundingClientRect();
+    y = (Math.max(r.top, top) + Math.min(r.bottom, bottom)) / 2;
+  } else if (near) {
+    best = near;
+    const r = best.getBoundingClientRect();
+    y = Math.min(Math.max(middle, r.top + r.height * .15), r.bottom - r.height * .15);
+  } else return;
   const r = best.getBoundingClientRect();
-  const i = addSpot(best, r.left + r.width / 2, (Math.max(r.top, top) + Math.min(r.bottom, bottom)) / 2);
+  const i = addSpot(best, r.left + r.width / 2, y);
   say('נוסף מקום חתימה בעמוד ' + (+best.dataset.p + 1) + '. מקשי החצים מזיזים אותו.');
   drawSpots(i);
 }
@@ -541,6 +570,7 @@ function barButton(text, onClick, primary, disabled) {
 
 let lastHint = '';
 
+function clearOfBar() { document.documentElement.style.setProperty('--bar-h', $('bar').offsetHeight + 'px'); }
 function updateChrome() {
   const hint = $('hint'), bar = $('bar');
   // the bar is rebuilt below; if the keyboard was on one of its buttons, it stays in the bar
@@ -590,6 +620,7 @@ function updateChrome() {
     else { a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', a.textContent + ' (נפתח בלשונית חדשה)'); }
   }
   bar.hidden = !bar.childElementCount;
+  clearOfBar();
   if (held != null) {
     const same = [...bar.querySelectorAll('button:not(:disabled)')].find(b => b.textContent === held);
     moveFocus(same || firstAction());
@@ -1155,10 +1186,13 @@ $('sendCopy').addEventListener('click', () => copyText(sendLink));
 $('sendClose').addEventListener('click', closeSend);
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !$('busy').hidden) return;
+  if (!$('toast').hidden && $('toast').querySelector('button')) { hideToast(); return; }
   if (!$('padSheet').hidden) closePad();
   else if (!$('sendSheet').hidden) closeSend();
 });
 $('sentRefresh').addEventListener('click', renderSent);
+// The footer keeps clear of the action bar, whatever the bar's height.
+if (window.ResizeObserver) new ResizeObserver(clearOfBar).observe($('bar'));
 window.addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.mode === 'home') renderSent(); });
 

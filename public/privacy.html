@@ -2,12 +2,13 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<!-- A page of text only: it runs no code and sends nothing anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<!-- A page of text: the only code it runs is the site's accessibility menu, and it sends nothing anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מדיניות פרטיות · חתימה על מסמך</title>
 <link rel="stylesheet" href="/style.css">
+<script src="/a11y.js"></script>
 </head>
 <body>
 
@@ -46,6 +47,7 @@
 
 <h3>בדפדפן שלך</h3>
 <p>כשיוצרים קישור לחתימה, הדפדפן שומר באחסון המקומי שלו (localStorage) את רשימת "מסמכים ששלחתי": שם המסמך, מועד היצירה, מזהה המסמך, מפתח ההצפנה וקוד הבעלים. המידע הזה נשמר רק במכשיר שלך ואינו נשלח אלינו. הוא נמחק כשמסירים מסמך מהרשימה או כשמנקים את נתוני האתר בדפדפן. זו הסיבה שאת המסמך החתום אפשר לקבל רק במכשיר ובדפדפן שמהם נוצר הקישור.</p>
+<p>אם משנים את התצוגה בתפריט הנגישות (גודל טקסט, ניגודיות וכדומה), הדפדפן שומר באחסון המקומי גם את הבחירות האלה, כדי שיחולו בכל דפי האתר ובביקור הבא. גם הן נשמרות רק במכשיר שלך ואינן נשלחות אלינו. "איפוס ההגדרות" בתפריט מוחק אותן.</p>
 
 <h3>מה לא עובר דרך השרת בכלל</h3>
 <ul>

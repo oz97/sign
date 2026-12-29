@@ -2,6 +2,8 @@
   --bg: #f2f4f8; --card: #fff; --ink: #15181e; --muted: #596273; --line: #d8dde6;
   --pri: #1f5fe0; --mark: #a86400; --mark-bg: rgba(245, 165, 36, .18); --pen: #10245e;
   --edge: #6f7a8c;   /* outlines of controls: at least 3:1 against the page and the cards */
+  /* Drawn over the document and the signing pad, which stay white in every display mode. */
+  --paper-ink: #15181e; --paper-pri: #1f5fe0; --paper-edge: #6f7a8c;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -12,13 +14,14 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 header.top {
-  position: sticky; top: 0; z-index: 20; background: var(--card);
+  position: sticky; top: 0; z-index: 30; background: var(--card);
   border-bottom: 1px solid var(--line); padding: 10px 16px;
 }
-header .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-header h1 { font-size: 18px; margin: 0; }
+header .row { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-inline-start: auto; }
+header h1 { font-size: 1.125rem; margin: 0; }
 .hint-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
-#hint { margin: 6px 0 2px; font-size: 15px; color: var(--muted); flex: 1 1 220px; }
+#hint { margin: 6px 0 2px; font-size: 0.9375rem; color: var(--muted); flex: 1 1 220px; }
 
 /* Shown to screen readers only. */
 .sr-only {
@@ -26,10 +29,11 @@ header h1 { font-size: 18px; margin: 0; }
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 .skip {
-  position: absolute; inset-inline-start: 8px; top: -60px; z-index: 100; background: var(--card); color: var(--pri);
+  position: absolute; inset-inline-start: 8px; top: 8px; z-index: 100; background: var(--card); color: var(--pri);
   padding: 10px 14px; border-radius: 10px; border: 2px solid var(--pri); font-weight: 700;
+  transform: translateY(-300%);   /* off the screen at any text size, until the keyboard reaches it */
 }
-.skip:focus { top: 8px; }
+.skip:focus { transform: none; }
 :focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; }
 #main:focus, #hint:focus, #homeTitle:focus, .panel:focus { outline: none; }
 a { color: var(--pri); }
@@ -41,17 +45,17 @@ a { color: var(--pri); }
 }
 .btn.primary { background: var(--pri); border-color: var(--pri); color: #fff; }
 .btn:disabled { opacity: .45; cursor: default; }
-.btn.small { min-height: 44px; padding: 4px 14px; font-size: 15px; border-radius: 10px; }
+.btn.small { min-height: 44px; padding: 4px 14px; font-size: 0.9375rem; border-radius: 10px; }
 .btn.primary:focus-visible { outline-color: var(--ink); }
 .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 
 #home { max-width: 520px; margin: 0 auto; padding: 40px 20px; text-align: center; }
-#home h2 { font-size: 26px; margin: 0 0 12px; }
+#home h2 { font-size: 1.625rem; margin: 0 0 12px; }
 #home p { color: var(--muted); margin: 0 0 24px; }
-#home .btn { width: 100%; font-size: 18px; min-height: 60px; }
-#home .note { font-size: 14px; margin-top: 18px; }
+#home .btn { width: 100%; font-size: 1.125rem; min-height: 60px; }
+#home .note { font-size: 0.875rem; margin-top: 18px; }
 #home ol { text-align: start; color: var(--muted); padding-inline-start: 22px; margin: 0; }
-#home .steps-title { text-align: start; font-size: 18px; margin: 28px 0 8px; }
+#home .steps-title { text-align: start; font-size: 1.125rem; margin: 28px 0 8px; }
 #home li { margin-bottom: 6px; }
 
 #pages { max-width: 900px; margin: 0 auto; padding: 12px 12px 24px; }
@@ -66,13 +70,13 @@ a { color: var(--pri); }
 .spot {
   position: absolute; border: 2px dashed var(--mark); background: var(--mark-bg); border-radius: 4px;
   display: flex; align-items: center; justify-content: center;
-  color: #7a4c00; font-size: 12px; font-weight: 700; white-space: nowrap;
+  color: #7a4c00; font-size: 12px; font-weight: 700; white-space: nowrap; letter-spacing: 0; word-spacing: 0;
   user-select: none; -webkit-user-select: none;
 }
 .prepare .spot { touch-action: none; cursor: move; }
 .sign .spot { cursor: pointer; }
-.spot.signed { background: transparent; border-color: var(--pri); }
-.spot:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.spot.signed { background: transparent; border-color: var(--paper-pri); }
+.spot:focus-visible { outline: 3px solid var(--paper-ink); outline-offset: 3px; box-shadow: 0 0 0 9px #fff; }
 .spot img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .spot .del {
   position: absolute; top: -22px; left: -22px; width: 44px; height: 44px; border-radius: 50%;
@@ -81,7 +85,7 @@ a { color: var(--pri); }
 }
 .spot .grip {
   position: absolute; right: -13px; bottom: -13px; width: 26px; height: 26px; border-radius: 50%;
-  background: var(--pri); border: 2px solid #fff; touch-action: none; cursor: nwse-resize;
+  background: var(--paper-pri); border: 2px solid #fff; touch-action: none; cursor: nwse-resize;
 }
 
 #bar {
@@ -99,7 +103,7 @@ a { color: var(--pri); }
   width: 100%; max-width: 640px; background: var(--card); border-radius: 18px 18px 0 0;
   padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px)); max-height: 100%; overflow: auto;
 }
-.panel h2 { margin: 0 0 4px; font-size: 20px; }
+.panel h2 { margin: 0 0 4px; font-size: 1.25rem; }
 .panel p { margin: 0 0 12px; color: var(--muted); }
 .panel ol { margin: 0 0 14px; padding-inline-start: 22px; color: var(--muted); }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -109,12 +113,12 @@ a { color: var(--pri); }
 .modes .btn { flex: 1 1 0; }
 #padBox { position: relative; border: 2px solid var(--edge); border-radius: 12px; background: #fff; margin-bottom: 12px; }
 #padBox::after {
-  content: ""; position: absolute; inset-inline: 8%; bottom: 26%; border-bottom: 1.5px dashed var(--edge); pointer-events: none;
+  content: ""; position: absolute; inset-inline: 8%; bottom: 26%; border-bottom: 1.5px dashed var(--paper-edge); pointer-events: none;
 }
 #padType label { display: block; margin-bottom: 6px; font-weight: 600; }
 #padName {
-  width: 100%; font: inherit; font-size: 18px; padding: 10px 12px; min-height: 48px; color: var(--ink);
-  border: 2px solid var(--edge); border-radius: 12px; background: #fff;
+  width: 100%; font: inherit; font-size: 1.125rem; padding: 10px 12px; min-height: 48px; color: var(--ink);
+  border: 2px solid var(--edge); border-radius: 12px; background: var(--card);
 }
 #padTyped {
   height: min(30vh, 150px); margin: 10px 0 12px; border: 2px dashed var(--edge); border-radius: 12px; background: #fff;
@@ -124,12 +128,12 @@ a { color: var(--pri); }
 #padCanvas { display: block; width: 100%; height: min(42vh, 240px); touch-action: none; cursor: crosshair; border-radius: 10px; }
 
 #linkText {
-  display: block; width: 100%; resize: none; direction: ltr; text-align: left; font: inherit; font-size: 14px;
+  display: block; width: 100%; resize: none; direction: ltr; text-align: left; font: inherit; font-size: 0.875rem;
   color: var(--ink); background: var(--bg); border: 1px solid var(--edge);
   border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; overflow-wrap: anywhere;
 }
-.panel p.fine, #home p.fine { font-size: 14px; color: var(--muted); }
-.panel p.warn { font-size: 14px; color: #8a5a00; }
+.panel p.fine, #home p.fine { font-size: 0.875rem; color: var(--muted); }
+.panel p.warn { font-size: 0.875rem; color: #8a5a00; }
 
 .notice {
   background: #fff4e0; border: 1px solid #f0c987; color: #6b4300 !important; border-radius: 12px;
@@ -137,7 +141,7 @@ a { color: var(--pri); }
 }
 #sent { text-align: start; margin: 28px 0 0; }
 .sent-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.sent-head h3 { margin: 0; font-size: 18px; }
+.sent-head h3 { margin: 0; font-size: 1.125rem; }
 #sentList { list-style: none; margin: 0 0 8px; padding: 0; }
 #sentList li {
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 8px;
@@ -145,17 +149,17 @@ a { color: var(--pri); }
 }
 #sentList .info { min-width: 0; display: flex; flex-direction: column; }
 #sentList .info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#sentList .when { font-size: 14px; color: var(--muted); }
-#sentList .state { font-size: 14px; font-weight: 600; color: var(--muted); }
+#sentList .when { font-size: 0.875rem; color: var(--muted); }
+#sentList .state { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 #sentList .state[data-state="signed"] { color: #14753b; }
 #sentList .state[data-state="pending"] { color: #8a5a00; }
 #sentList .row-actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
-#home #sentList .btn { width: auto; font-size: 15px; min-height: 44px; }
-#home .sent-head .btn { width: auto; font-size: 15px; min-height: 44px; }
+#home #sentList .btn { width: auto; font-size: 0.9375rem; min-height: 44px; }
+#home .sent-head .btn { width: auto; font-size: 0.9375rem; min-height: 44px; }
 
 #busy {
   position: fixed; inset: 0; z-index: 60; background: rgba(255, 255, 255, .82);
-  display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 18px;
+  display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1.125rem;
 }
 #toast {
   position: fixed; inset-inline: 16px; top: 12px; z-index: 70; margin: 0 auto; max-width: 420px;
@@ -164,15 +168,15 @@ a { color: var(--pri); }
 }
 
 /* Links to the site's information pages. */
-.legal { display: flex; gap: 6px 18px; flex-wrap: wrap; justify-content: center; font-size: 15px; }
+.legal { display: flex; gap: 6px 18px; flex-wrap: wrap; justify-content: center; font-size: 0.9375rem; }
 .legal a { padding: 10px 4px; }
 footer.site { padding: 8px 16px 32px; }
-footer.site.above-bar { padding-bottom: 150px; }
+footer.site.above-bar { padding-bottom: calc(var(--bar-h, 100px) + 50px); }
 
 /* The information pages themselves. */
 .doc { max-width: 720px; margin: 0 auto; padding: 28px 20px 48px; }
-.doc h1 { font-size: 28px; margin: 0 0 4px; }
-.doc h2 { font-size: 20px; margin: 28px 0 8px; }
+.doc h1 { font-size: 1.75rem; margin: 0 0 4px; }
+.doc h2 { font-size: 1.25rem; margin: 28px 0 8px; }
 .doc p, .doc li { margin: 0 0 10px; }
 .doc ul { padding-inline-start: 22px; margin: 0 0 10px; }
 .doc .updated { color: var(--muted); margin-bottom: 20px; }
@@ -182,15 +186,76 @@ footer.site.above-bar { padding-bottom: 150px; }
   .spot, #padBox, #padName, #linkText { border-color: CanvasText; }
   .btn[aria-pressed="true"] { border: 3px solid Highlight; }
 }
-.doc h3 { font-size: 17px; margin: 18px 0 6px; }
-.site-name { margin: 0; font-size: 18px; font-weight: 700; }
+.doc h3 { font-size: 1.0625rem; margin: 18px 0 6px; }
+.site-name { margin: 0; font-size: 1.125rem; font-weight: 700; }
 .site-name a { color: var(--ink); text-decoration: none; display: inline-block; padding: 8px 0; }
 .legal a[aria-current="page"] { color: var(--ink); font-weight: 700; text-decoration: none; }
 #home .access-note { text-align: start; margin: 16px 0 0; }
 
 /* A very short window (a small screen, or a large zoom): nothing stays pinned over the document. */
 @media (max-height: 480px) {
-  header.top { position: static; }
+  header.top { position: relative; }
   #bar { position: static; padding-bottom: 12px; }
   footer.site.above-bar { padding-bottom: 32px; }
 }
+
+/* ---- The accessibility menu ---- */
+.a11y-btn { gap: 6px; }
+.a11y-btn svg { width: 22px; height: 22px; flex: none; fill: currentColor; }
+/* On a narrow screen, beside the "another document" button, the menu button keeps its icon only. */
+@media (max-width: 420px) {
+  .tools:has(#restart:not([hidden])) .a11y-btn .txt { display: none; }
+}
+.a11y-panel {
+  position: absolute; top: 100%; inset-inline-end: 8px; width: min(340px, calc(100% - 16px));
+  display: flex; flex-direction: column; gap: 8px; padding: 14px; overflow: auto; text-align: start;
+  background: var(--card); color: var(--ink); border: 2px solid var(--edge); border-top: 0;
+  border-radius: 0 0 14px 14px; box-shadow: 0 10px 24px rgba(0, 0, 0, .25);
+}
+.a11y-panel p { margin: 0; }
+.a11y-title { font-size: 1.125rem; font-weight: 700; }
+.a11y-label { font-weight: 600; margin-top: 4px; }
+.a11y-sizes { display: flex; gap: 6px; flex-wrap: wrap; }
+.a11y-sizes .btn { flex: 1 1 auto; padding-inline: 8px; }
+.a11y-panel > .btn { width: 100%; }
+.a11y-opt { justify-content: flex-start; gap: 8px; text-align: start; }
+.a11y-panel .btn[aria-pressed="true"]::before { content: "\2713"; content: "\2713" / ""; margin-inline-end: 6px; }
+.a11y-panel a { padding: 10px 4px; text-align: center; }
+
+/* Text size: every size on the site is relative to this one. */
+html.a11y-t1 { font-size: 125%; }
+html.a11y-t2 { font-size: 150%; }
+html.a11y-t1 #bar, html.a11y-t2 #bar { flex-wrap: wrap; }
+html.a11y-t1 #bar .btn, html.a11y-t2 #bar .btn { flex-basis: 9rem; }
+
+/* High contrast: white and yellow on black. The document, the signing pad and the ink keep
+   their own colours, because they are the paper being signed. */
+html.a11y-contrast {
+  --bg: #000; --card: #000; --ink: #fff; --muted: #fff; --line: #fff; --pri: #ffe600; --edge: #fff;
+  color-scheme: dark;
+}
+html.a11y-contrast .btn.primary, html.a11y-contrast .btn[aria-pressed="true"] { color: #000; }
+html.a11y-contrast .notice { background: #000; border-color: #ffe600; color: #ffe600 !important; }
+html.a11y-contrast .panel { border: 2px solid #fff; border-bottom: 0; }
+html.a11y-contrast .panel p.warn { color: #ffe600; }
+html.a11y-contrast #sentList .state[data-state] { color: #fff; }
+html.a11y-contrast .sheet { background: rgba(0, 0, 0, .8); }
+html.a11y-contrast #busy { background: rgba(0, 0, 0, .88); color: #fff; }
+html.a11y-contrast #toast { background: #000; border: 2px solid #fff; }
+
+/* Shades of grey. Set on each part of the page, not on the page as a whole, so that the
+   parts pinned to the screen stay where they are. */
+html.a11y-gray :is(header.top, main, #bar, footer.site, .sheet, #busy, #toast) { filter: grayscale(1); }
+
+/* Links stand out. */
+html.a11y-links a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; font-weight: 700; }
+html.a11y-links a:not(:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* More room between lines, letters and words. */
+html.a11y-space body { line-height: 1.9; letter-spacing: .12em; word-spacing: .16em; }
+html.a11y-space .doc p, html.a11y-space .doc li { margin-bottom: 1.4em; }
+
+/* A message that stays until it is closed. */
+html.a11y-keep #toast { pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+html.a11y-keep #toast[hidden] { display: none; }
+#toast .btn { background: #fff; color: #15181e; border-color: #fff; }
