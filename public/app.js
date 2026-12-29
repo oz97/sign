@@ -9,12 +9,16 @@
    as it is displayed (after rotation). */
 
 // pdf.js 3.11.174 and pdf-lib 1.17.1 are kept in vendor/, so nothing loads from another site.
-const PDFJS_DIR = new URL('vendor/pdfjs/', document.baseURI).href;
+const PDFJS_DIR = new URL('/vendor/pdfjs/', location.origin).href;
 const MARK_KEY = 'SignHereSpots';
 const API = '/api/docs';
 const SENT_KEY = 'sign.sent.v1';            // this browser's list of documents it sent for signing
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const LINK_RE = /^#d=([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$/;
+
+// The site is in Hebrew at / and in English at /en/. Each text sits beside its translation.
+const EN = document.documentElement.lang === 'en';
+const t = (he, en) => (EN ? en : he);
 
 const $ = id => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
@@ -49,13 +53,15 @@ function say(text) {
   setTimeout(() => { live.textContent = text; }, 60);
 }
 
+const SHEETS = ['padSheet', 'sendSheet', 'passSheet'];
+
 // While a dialog or the "working" screen is up, the rest of the page takes no keyboard or
 // screen-reader focus.
 function shield() {
   const working = !$('busy').hidden;
-  const dialog = !$('padSheet').hidden || !$('sendSheet').hidden;
+  const dialog = SHEETS.some(id => !$(id).hidden);
   for (const id of ['top', 'main', 'bar', 'siteFooter']) $(id).inert = working || dialog;
-  $('padSheet').inert = working; $('sendSheet').inert = working;
+  for (const id of SHEETS) $(id).inert = working;
 }
 
 // Keyboard focus after the screen changes. While the page is working nothing can take focus,
@@ -89,11 +95,11 @@ function busy(text) {
 
 // Dialogs: focus goes in when one opens and back to where it was when it closes.
 let sheetFrom = null;
-function openSheet(id) {
+function openSheet(id, target) {
   sheetFrom = document.activeElement;
   $(id).hidden = false;
   shield();
-  moveFocus($(id).querySelector('.panel'));
+  moveFocus(target || $(id).querySelector('.panel'));
 }
 function closeSheet(id, focusTo) {
   $(id).hidden = true;
@@ -103,30 +109,30 @@ function closeSheet(id, focusTo) {
 
 let toastTimer = 0;
 function toast(text) {
-  const t = $('toast');
+  const box = $('toast');
   clearTimeout(toastTimer);
-  t.textContent = '';
-  t.append(el('span', '', text));
-  t.hidden = false;
+  box.textContent = '';
+  box.append(el('span', '', text));
+  box.hidden = false;
   say(text);
   // Chosen in the accessibility menu: a message stays on screen until it is closed.
   if (document.documentElement.classList.contains('a11y-keep')) {
-    const shut = el('button', 'btn small', 'סגירת ההודעה');
+    const shut = el('button', 'btn small', t('סגירת ההודעה', 'Close message'));
     shut.type = 'button';
     shut.addEventListener('click', hideToast);
-    t.append(shut);
+    box.append(shut);
   } else toastTimer = setTimeout(hideToast, 6000);
 }
 function hideToast() {
   clearTimeout(toastTimer);
-  const t = $('toast'), inside = t.contains(document.activeElement);
-  t.hidden = true;
+  const box = $('toast'), inside = box.contains(document.activeElement);
+  box.hidden = true;
   if (!inside) return;
   const dialog = document.querySelector('.sheet:not([hidden]) .panel');
   moveFocus(dialog || (S.mode === 'home' ? $('homeTitle') : firstAction()));
 }
 function baseName(name) {
-  return (name || 'מסמך').replace(/\.pdf$/i, '').replace(/ - (לחתימה|חתום)$/, '');
+  return (name || t('מסמך', 'Document')).replace(/\.pdf$/i, '').replace(/ - (לחתימה|חתום|signed)$/, '');
 }
 
 /* ---------- reading and writing the signature spots inside the PDF ---------- */
@@ -217,20 +223,20 @@ async function rasterize(bytes) {
 
 function libsReady() {
   if (typeof pdfjsLib !== 'undefined' && typeof PDFLib !== 'undefined') return true;
-  toast('הדף לא נטען במלואו. בודקים את החיבור לאינטרנט ומרעננים.');
+  toast(t('הדף לא נטען במלואו. בודקים את החיבור לאינטרנט ומרעננים.', 'The page did not load fully. Check your internet connection and refresh.'));
   return false;
 }
 
 async function openFile(file) {
   if (!file || !libsReady()) return;
-  busy('טוען את המסמך…');
+  busy(t('טוען את המסמך…', 'Loading the document…'));
   try {
     await showDocument(new Uint8Array(await file.arrayBuffer()), file.name, {});
   } catch (e) {
     console.error(e);
     toast(e && e.name === 'PasswordException'
-      ? 'המסמך נעול בסיסמה. צריך להסיר את הסיסמה לפני החתימה.'
-      : 'לא הצלחתי לפתוח את הקובץ. צריך לבחור קובץ PDF תקין.');
+      ? t('המסמך נעול בסיסמה. צריך להסיר את הסיסמה לפני החתימה.', 'This document is locked with a password. Remove the password before signing.')
+      : t('לא הצלחתי לפתוח את הקובץ. צריך לבחור קובץ PDF תקין.', 'The file could not be opened. Choose a valid PDF file.'));
   } finally {
     busy('');
     $('file').value = '';
@@ -259,7 +265,7 @@ async function showDocument(bytes, name, from) {
   drawSpots();
   if (S.mode === 'sign' && S.spots.length) scrollToSpot(S.spots[0]); else window.scrollTo(0, 0);
   moveFocus($('hint'));
-  if (converted) toast('המסמך מוגן מפני עריכה, ולכן הדפים הומרו לתמונות.');
+  if (converted) toast(t('המסמך מוגן מפני עריכה, ולכן הדפים הומרו לתמונות.', 'This document is protected against editing, so its pages were turned into images.'));
 }
 
 // Back to the start screen, optionally with a message (for a link that cannot be opened).
@@ -300,7 +306,7 @@ async function buildPages(doc) {
     const canvas = el('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     const text = el('div', 'sr-only');
-    text.append(el('h2', '', 'עמוד ' + i + ' מתוך ' + doc.numPages));
+    text.append(el('h2', '', t('עמוד ', 'Page ') + i + t(' מתוך ', ' of ') + doc.numPages));
     wrap.append(canvas, text, el('div', 'layer'));
     wrap._page = page; wrap._vp = vp;
     host.append(wrap);
@@ -345,7 +351,7 @@ async function readPageText(page, host) {
     lines = [];
   }
   if (!host.isConnected) return;
-  if (!lines.length) { host.append(el('p', '', 'בעמוד הזה אין טקסט שאפשר להקריא. ייתכן שהוא סרוק או שהוא תמונה.')); return; }
+  if (!lines.length) { host.append(el('p', '', t('בעמוד הזה אין טקסט שאפשר להקריא. ייתכן שהוא סרוק או שהוא תמונה.', 'This page has no text that can be read aloud. It may be a scan or an image.'))); return; }
   for (const l of lines.slice(0, 400)) {
     const p = el('p', '', l);
     p.dir = 'auto';
@@ -409,21 +415,21 @@ function drawSpots(focusIndex) {
       box.dataset.i = String(i);
       box.tabIndex = 0;
       place(box, s);
-      const where = 'חתימה כאן: מקום ' + (i + 1) + ' מתוך ' + n + ', בעמוד ' + (s.p + 1) + '. ';
+      const where = t('חתימה כאן: מקום ', 'Sign here: spot ') + (i + 1) + t(' מתוך ', ' of ') + n + t(', בעמוד ', ', on page ') + (s.p + 1) + '. ';
       if (S.mode === 'sign' && S.sig) {
         box.classList.add('signed');
         const img = new Image();
         img.alt = ''; img.src = S.sig.url;
         box.append(img);
       } else {
-        box.append(el('span', '', 'חתימה כאן'));
+        box.append(el('span', '', t('חתימה כאן', 'Sign here')));
       }
       if (S.mode === 'prepare') {
         box.setAttribute('role', 'application');
-        box.setAttribute('aria-label', where + 'מקשי החצים מזיזים אותו, Shift עם החצים משנה את גודלו, ומקש Delete מסיר אותו.');
-        const remove = () => { S.spots.splice(S.spots.indexOf(s), 1); say('מקום החתימה הוסר.'); drawSpots(i); };
+        box.setAttribute('aria-label', where + t('מקשי החצים מזיזים אותו, Shift עם החצים משנה את גודלו, ומקש Delete מסיר אותו.', 'The arrow keys move it, Shift with the arrow keys resizes it, and Delete removes it.'));
+        const remove = () => { S.spots.splice(S.spots.indexOf(s), 1); say(t('מקום החתימה הוסר.', 'Signature spot removed.')); drawSpots(i); };
         const del = el('button', 'del', '×');
-        del.type = 'button'; del.setAttribute('aria-label', 'הסרת מקום חתימה ' + (i + 1));
+        del.type = 'button'; del.setAttribute('aria-label', t('הסרת מקום חתימה ', 'Remove signature spot ') + (i + 1));
         del.addEventListener('pointerdown', e => e.stopPropagation());
         del.addEventListener('click', e => { e.stopPropagation(); remove(); });
         const grip = el('div', 'grip');
@@ -447,7 +453,7 @@ function drawSpots(focusIndex) {
         });
       } else {
         box.setAttribute('role', 'button');
-        box.setAttribute('aria-label', where + (S.sig ? 'החתימה שלך כבר מופיעה כאן. Enter פותח את חלון החתימה כדי לחתום מחדש.' : 'Enter פותח את חלון החתימה.'));
+        box.setAttribute('aria-label', where + (S.sig ? t('החתימה שלך כבר מופיעה כאן. Enter פותח את חלון החתימה כדי לחתום מחדש.', 'Your signature is already here. Press Enter to open the signing window and sign again.') : t('Enter פותח את חלון החתימה.', 'Press Enter to open the signing window.')));
         box.addEventListener('click', openPad);
         box.addEventListener('keydown', e => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPad(); }
@@ -468,10 +474,10 @@ let tellTimer = 0;
 function tellSpot(s, resized) {
   clearTimeout(tellTimer);
   tellTimer = setTimeout(() => {
-    const pc = v => Math.round(v * 100) + ' אחוזים';
+    const pc = v => Math.round(v * 100) + t(' אחוזים', ' percent');
     say(resized
-      ? 'רוחב ' + pc(s.w) + ' מהעמוד, גובה ' + pc(s.h) + '.'
-      : pc(s.x) + ' מהקצה השמאלי של העמוד, ' + pc(s.y) + ' מראשו.');
+      ? t('רוחב ', 'Width ') + pc(s.w) + t(' מהעמוד, גובה ', ' of the page, height ') + pc(s.h) + '.'
+      : pc(s.x) + t(' מהקצה השמאלי של העמוד, ', ' from the left edge of the page, ') + pc(s.y) + t(' מראשו.', ' from the top.'));
   }, 500);
 }
 
@@ -555,7 +561,7 @@ function addSpotFromButton() {
   } else return;
   const r = best.getBoundingClientRect();
   const i = addSpot(best, r.left + r.width / 2, y);
-  say('נוסף מקום חתימה בעמוד ' + (+best.dataset.p + 1) + '. מקשי החצים מזיזים אותו.');
+  say(t('נוסף מקום חתימה בעמוד ', 'Signature spot added on page ') + (+best.dataset.p + 1) + t('. מקשי החצים מזיזים אותו.', '. The arrow keys move it.'));
   drawSpots(i);
 }
 
@@ -580,44 +586,49 @@ function updateChrome() {
   let text = '';
   const n = S.spots.length;
   if (S.mode === 'prepare') {
-    text = n ? 'אפשר לגרור את המסגרת, לשנות את גודלה או להקיש במקום נוסף.' : 'מקישים על המסמך במקום שבו צריך לחתום, או לוחצים על "הוספת מקום חתימה".';
+    text = n ? t('אפשר לגרור את המסגרת, לשנות את גודלה או להקיש במקום נוסף.', 'Drag the box, resize it, or tap another place to add one more.') : t('מקישים על המסמך במקום שבו צריך לחתום, או לוחצים על "הוספת מקום חתימה".', 'Tap the document where it needs to be signed, or press “Add signature spot”.');
     bar.append(
-      barButton('יצירת קישור לחתימה', createLink, true, !n),
-      barButton('לחתום בעצמי', () => { S.mode = 'sign'; S.sig = null; drawSpots(); openPad(); }, false, !n));
+      barButton(t('יצירת קישור לחתימה', 'Create signing link'), createLink, true, !n),
+      barButton(t('לחתום בעצמי', 'Sign it myself'), () => { S.mode = 'sign'; S.sig = null; drawSpots(); openPad(); }, false, !n));
   } else if (S.mode === 'sign') {
     if (!S.sig) {
-      text = n > 1 ? 'במסמך ' + n + ' מקומות לחתימה. חותמים פעם אחת והחתימה תופיע בכולם.' : 'המסמך מוכן. לוחצים על "חתימה" וחותמים באצבע, בעכבר או בהקלדת השם.';
-      bar.append(barButton('חתימה', openPad, true));
-      if (!S.locked) bar.append(barButton('חזרה לסימון', () => { S.mode = 'prepare'; drawSpots(); }));
+      text = n > 1 ? t('במסמך ', 'This document has ') + n + t(' מקומות לחתימה. חותמים פעם אחת והחתימה תופיע בכולם.', ' places to sign. You sign once, and your signature appears in all of them.') : t('המסמך מוכן. לוחצים על "חתימה" וחותמים באצבע, בעכבר או בהקלדת השם.', 'The document is ready. Press “Sign”, then sign with your finger, your mouse or by typing your name.');
+      bar.append(barButton(t('חתימה', 'Sign'), openPad, true));
+      if (!S.locked) bar.append(barButton(t('חזרה לסימון', 'Back to marking'), () => { S.mode = 'prepare'; drawSpots(); }));
     } else {
-      text = 'כך החתימה תיראה במסמך. אם זה בסדר, לוחצים על "סיום".';
-      bar.append(barButton('סיום', finishSigning, true), barButton('לחתום מחדש', openPad));
+      text = t('כך החתימה תיראה במסמך. אם זה בסדר, לוחצים על "סיום".', 'This is how your signature will look. If it looks right, press “Finish”.');
+      bar.append(barButton(t('סיום', 'Finish'), finishSigning, true), barButton(t('לחתום מחדש', 'Sign again'), openPad));
     }
   } else if (S.mode === 'done') {
     if (S.collect) {
       if (S.collect.done) {
-        text = 'העותק שבשרת נמחק. המסמך החתום נמצא רק אצלך.';
-        bar.append(barButton('הורדה שוב', downloadOut, true));
+        text = t('העותק שבשרת נמחק. המסמך החתום נמצא רק אצלך.', 'The copy on the server was deleted. The signed document is now only with you.');
+        bar.append(barButton(t('הורדה שוב', 'Download again'), downloadOut, true));
       } else if (S.saved) {
-        text = 'הקובץ ירד למכשיר? אחרי המחיקה אי אפשר יהיה להוריד אותו שוב מהקישור.';
-        bar.append(barButton('כן, למחוק מהשרת', removeCollected, true), barButton('הורדה שוב', downloadOut));
+        text = t('הקובץ ירד למכשיר? אחרי המחיקה אי אפשר יהיה להוריד אותו שוב מהקישור.', 'Did the file reach your device? Once deleted, it cannot be downloaded from the link again.');
+        bar.append(barButton(t('כן, למחוק מהשרת', 'Yes, delete it'), removeCollected, true), barButton(t('הורדה שוב', 'Download again'), downloadOut));
       } else {
-        text = 'המסמך נחתם. מורידים אותו למכשיר, ואז מוחקים את העותק שבשרת.';
-        bar.append(barButton('הורדת המסמך החתום', collectOut, true));
+        text = t('המסמך נחתם. מורידים אותו למכשיר, ואז מוחקים את העותק שבשרת.', 'The document is signed. Download it to your device, then delete the copy on the server.');
+        bar.append(barButton(t('הורדת המסמך החתום', 'Download signed document'), collectOut, true));
       }
     } else {
-      text = S.link ? 'המסמך נחתם ונשלח בחזרה לשולח. אפשר גם לשמור עותק.' : 'המסמך החתום מוכן.';
-      if (canShareOut()) bar.append(barButton(S.link ? 'שיתוף עותק' : 'שליחת המסמך החתום', shareOut, true), barButton('הורדה', downloadOut));
-      else bar.append(barButton(S.link ? 'שמירת עותק' : 'הורדת המסמך החתום', downloadOut, true));
+      text = S.link ? t('המסמך נחתם ונשלח בחזרה לשולח. אפשר גם לשמור עותק.', 'The document is signed and was sent back to the sender. You can also keep a copy.') : t('המסמך החתום מוכן.', 'The signed document is ready.');
+      if (canShareOut()) bar.append(barButton(S.link ? t('שיתוף עותק', 'Share a copy') : t('שליחת המסמך החתום', 'Send signed document'), shareOut, true), barButton(t('הורדה', 'Download'), downloadOut));
+      else bar.append(barButton(S.link ? t('שמירת עותק', 'Save a copy') : t('הורדת המסמך החתום', 'Download signed document'), downloadOut, true));
     }
   }
   hint.textContent = text; hint.hidden = !text;
   $('addSpot').hidden = S.mode !== 'prepare';
+  // The other language is another page. A signer takes the link along; anywhere else with a
+  // document open, going there would lose the work, so the button is put away.
+  const signing = S.mode === 'sign' && !!S.link;
+  $('lang').hidden = S.mode !== 'home' && !signing;
+  $('lang').href = (EN ? '/' : '/en/') + (signing ? location.hash : '');
   // With a document open, the information pages open in a new tab so the work here is not lost.
   $('siteFooter').classList.toggle('above-bar', S.mode !== 'home');
   for (const a of $('siteFooter').querySelectorAll('a')) {
     if (S.mode === 'home') { a.removeAttribute('target'); a.removeAttribute('rel'); a.removeAttribute('aria-label'); }
-    else { a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', a.textContent + ' (נפתח בלשונית חדשה)'); }
+    else { a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', a.textContent + t(' (נפתח בלשונית חדשה)', ' (opens in a new tab)')); }
   }
   bar.hidden = !bar.childElementCount;
   clearOfBar();
@@ -672,7 +683,7 @@ function showTyped() {
 }
 
 function padClear() {
-  if (!pad.typing) { resetPad(); say('החתימה נוקתה.'); return; }
+  if (!pad.typing) { resetPad(); say(t('החתימה נוקתה.', 'Signature cleared.')); return; }
   $('padName').value = '';
   showTyped();
   $('padName').focus();
@@ -731,7 +742,7 @@ pad.el.addEventListener('pointercancel', padUp);
 function padConfirm() {
   if (pad.typing) {
     const name = $('padName').value.trim();
-    if (!name) { toast('צריך לכתוב את השם לפני האישור.'); $('padName').focus(); return; }
+    if (!name) { toast(t('צריך לכתוב את השם לפני האישור.', 'Type your name before confirming.')); $('padName').focus(); return; }
     S.sig = typedSignature(name);
     padDone();
     return;
@@ -740,7 +751,7 @@ function padConfirm() {
   const x0 = Math.max(0, Math.floor(b.x0 - m)), y0 = Math.max(0, Math.floor(b.y0 - m));
   const x1 = Math.min(c.width, Math.ceil(b.x1 + m)), y1 = Math.min(c.height, Math.ceil(b.y1 + m));
   const w = x1 - x0, h = y1 - y0;
-  if (!pad.ink || (w < 24 * pad.dpr && h < 24 * pad.dpr)) { toast('צריך לחתום בתוך המסגרת לפני האישור.'); return; }
+  if (!pad.ink || (w < 24 * pad.dpr && h < 24 * pad.dpr)) { toast(t('צריך לחתום בתוך המסגרת לפני האישור.', 'Sign inside the box before confirming.')); return; }
   const out = document.createElement('canvas');
   out.width = w; out.height = h;
   out.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
@@ -796,33 +807,49 @@ async function makeSigned() {
   return await lib.save();
 }
 
-let sendLink = '';
+let sendLink = '', sendEntry = null;
+const MIN_PASSWORD = 8;
 
 // Encrypts the marked document, stores it on the server and shows the link to send.
-async function createLink() {
-  busy('מצפין ומעלה את המסמך…');
+function createLink() { return makeLink(''); }
+
+// With a password, a new link is made and the one without is cancelled.
+async function makeLink(password) {
+  const before = password ? sendEntry : null;
+  busy(t('מצפין ומעלה את המסמך…', 'Encrypting and uploading the document…'));
   try {
     const pdf = await makePrepared();
-    if (pdf.length > MAX_PDF_BYTES) { toast('המסמך גדול מדי לשליחה בקישור (עד 10MB).'); return; }
+    if (pdf.length > MAX_PDF_BYTES) { toast(t('המסמך גדול מדי לשליחה בקישור (עד 10MB).', 'The document is too large to send as a link (10 MB at most).')); return; }
     const key = crypto.getRandomValues(new Uint8Array(32));
     const owner = b64u(crypto.getRandomValues(new Uint8Array(32)));
-    const res = await api('POST', '', null, await seal(key, pdf, baseName(S.name) + '.pdf'),
-      { 'X-Signer-Token': await signerToken(key), 'X-Owner-Token': owner });
-    if (res.status === 429) { toast('נשלחו יותר מדי מסמכים בזמן קצר. מנסים שוב בעוד דקה.'); return; }
+    const fileKey = password ? await passwordKey(key, password) : key;
+    const access = { 'X-Signer-Token': await signerToken(fileKey), 'X-Owner-Token': owner };
+    if (password) access['X-Link-Token'] = await signerToken(key);
+    const res = await api('POST', '', null, await seal(fileKey, pdf, baseName(S.name) + '.pdf'), access);
+    if (res.status === 429) { toast(t('נשלחו יותר מדי מסמכים בזמן קצר. מנסים שוב בעוד דקה.', 'Too many documents were sent in a short time. Try again in a minute.')); return; }
     if (!res.ok) throw new Error('upload refused: ' + res.status);
     const entry = { id: (await res.json()).id, key: b64u(key), owner, name: baseName(S.name), at: Date.now() };
+    // The password itself is not kept. What it was turned into is, to open the signed copy later.
+    if (password) entry.fileKey = b64u(fileKey);
     const kept = saveSent([entry].concat(loadSent()));
-    sendLink = linkFor(entry);
+    sendLink = linkFor(entry); sendEntry = entry;
     const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     $('linkText').value = sendLink;
     $('linkNote').hidden = !local;
     $('keepNote').hidden = kept;
     $('sendShare').hidden = !navigator.share;
     $('sendCopy').classList.toggle('primary', !navigator.share);
-    openSheet('sendSheet');
+    $('anyone').hidden = !!password; $('passOpen').hidden = !!password; $('passOpen').setAttribute('aria-expanded', 'false');
+    $('passBox').hidden = true; $('passNew').value = ''; $('oldNote').hidden = true;
+    $('passDone').hidden = !password; $('passShown').textContent = password;
+    if (!before) { openSheet('sendSheet'); return; }
+    moveFocus($('passDone'));
+    busy(t('מבטל את הקישור הקודם…', 'Cancelling the earlier link…'));
+    if (await removeFromServer(before)) { dropSent(before.id); say(t('הקישור מוגן עכשיו בסיסמה.', 'The link now has a password.')); }
+    else { $('oldNote').hidden = false; say($('oldNote').textContent); }
   } catch (e) {
     console.error(e);
-    toast('לא הצלחתי ליצור קישור. בודקים את החיבור לאינטרנט ומנסים שוב.');
+    toast(t('לא הצלחתי ליצור קישור. בודקים את החיבור לאינטרנט ומנסים שוב.', 'The link could not be created. Check your internet connection and try again.'));
   } finally {
     busy('');
   }
@@ -831,14 +858,14 @@ async function createLink() {
 // Places the signature. For a document from a link, the signed copy also goes back to the server,
 // which then removes the unsigned one.
 async function finishSigning() {
-  busy(S.link ? 'מוסיף את החתימה ושולח בחזרה…' : 'מכין את המסמך החתום…');
+  busy(S.link ? t('מוסיף את החתימה ושולח בחזרה…', 'Adding your signature and sending it back…') : t('מכין את המסמך החתום…', 'Preparing the signed document…'));
   try {
     const bytes = await makeSigned();
-    const name = baseName(S.name) + ' - חתום.pdf';
+    const name = baseName(S.name) + t(' - חתום.pdf', ' - signed.pdf');
     if (S.link) {
-      const res = await api('POST', S.link.id + '/signed', S.link.token, await seal(S.link.key, bytes, name));
-      if (res.status === 410) { restart('המסמך הזה כבר נחתם.'); return; }
-      if (!res.ok) { toast('המסמך החתום לא נשלח. בודקים את החיבור ולוחצים שוב על "סיום".'); return; }
+      const res = await api('POST', S.link.id + '/signed', S.link.token, await seal(S.link.key, bytes, name), S.link.extra);
+      if (res.status === 410) { restart(t('המסמך הזה כבר נחתם.', 'This document has already been signed.')); return; }
+      if (!res.ok) { toast(t('המסמך החתום לא נשלח. בודקים את החיבור ולוחצים שוב על "סיום".', 'The signed document was not sent. Check your connection and press “Finish” again.')); return; }
     }
     S.out = { bytes, name };
     const doc = await pdfjsLib.getDocument(docParams(bytes)).promise;
@@ -850,7 +877,7 @@ async function finishSigning() {
     moveFocus($('hint'));
   } catch (e) {
     console.error(e);
-    toast(S.link ? 'לא הצלחתי לשלוח את המסמך החתום. בודקים את החיבור ומנסים שוב.' : 'לא הצלחתי להוסיף את החתימה למסמך.');
+    toast(S.link ? t('לא הצלחתי לשלוח את המסמך החתום. בודקים את החיבור ומנסים שוב.', 'The signed document could not be sent. Check your connection and try again.') : t('לא הצלחתי להוסיף את החתימה למסמך.', 'The signature could not be added to the document.'));
   } finally {
     busy('');
   }
@@ -867,9 +894,9 @@ function canShareOut() {
 
 async function shareOut() {
   try {
-    await navigator.share({ files: [outFile()], text: 'המסמך החתום מצורף.' });
+    await navigator.share({ files: [outFile()], text: t('המסמך החתום מצורף.', 'The signed document is attached.') });
   } catch (e) {
-    if (e && e.name !== 'AbortError') toast('השיתוף לא הצליח. אפשר להוריד את הקובץ ולשלוח אותו ידנית.');
+    if (e && e.name !== 'AbortError') toast(t('השיתוף לא הצליח. אפשר להוריד את הקובץ ולשלוח אותו ידנית.', 'Sharing did not work. You can download the file and send it yourself.'));
   }
 }
 
@@ -881,21 +908,24 @@ function downloadOut() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  toast('הקובץ "' + S.out.name + '" ירד למכשיר.');
+  toast(t('הקובץ "', 'The file “') + S.out.name + t('" ירד למכשיר.', '” was downloaded.'));
 }
 
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
-    toast('הקישור הועתק.');
+    toast(t('הקישור הועתק.', 'Link copied.'));
   } catch (e) {
-    toast('ההעתקה לא הצליחה. מסמנים את הקישור ומעתיקים אותו ידנית.');
+    toast(t('ההעתקה לא הצליחה. מסמנים את הקישור ומעתיקים אותו ידנית.', 'Copying did not work. Select the link and copy it yourself.'));
   }
 }
 
 async function shareLink() {
   try {
-    await navigator.share({ text: 'נא לחתום על המסמך בקישור הזה:', url: sendLink });
+    const text = sendEntry && sendEntry.fileKey
+      ? t('נא לחתום על המסמך בקישור הזה. את הסיסמה אשלח בנפרד.', 'Please sign the document at this link. I will send you the password separately.')
+      : t('נא לחתום על המסמך בקישור הזה:', 'Please sign the document at this link:');
+    await navigator.share({ text, url: sendLink });
   } catch (e) {
     if (e && e.name !== 'AbortError') copyText(sendLink);
   }
@@ -924,6 +954,21 @@ async function signerToken(key) {
   return b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', data)));
 }
 
+// The key of a document with a password. It needs both parts: the password goes through a
+// deliberately slow function, so guessing is expensive, and is then mixed with the link's key.
+async function passwordKey(key, password) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(cleanPassword(password)), 'PBKDF2', false, ['deriveBits']);
+  const slow = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: key, iterations: 600000 }, base, 256));
+  const label = enc.encode('sign link: password v1');
+  const data = new Uint8Array(label.length + slow.length);
+  data.set(label); data.set(slow, label.length);
+  const mac = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', mac, data));
+}
+// The same password typed on two devices is the same password (spaces around it, letter forms).
+function cleanPassword(text) { return text.normalize('NFC').trim(); }
+
 function aesKey(key) { return crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt', 'decrypt']); }
 
 // Sealed file: 1 version byte, 12 random bytes, then AES-GCM of [4-byte name length, name, PDF].
@@ -946,7 +991,7 @@ async function unseal(key, data) {
   const n = new DataView(plain.buffer).getUint32(0);
   if (n > plain.length - 4) throw new Error('damaged document');
   const name = new TextDecoder().decode(plain.subarray(4, 4 + n)).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
-  return { name: name || 'מסמך.pdf', bytes: plain.slice(4 + n) };
+  return { name: name || t('מסמך.pdf', 'Document.pdf'), bytes: plain.slice(4 + n) };
 }
 
 /* ---------- talking to the server ---------- */
@@ -982,8 +1027,8 @@ function updateSent(id, change) {
 function dropSent(id) { saveSent(loadSent().filter(e => e.id !== id)); }
 
 const SENT_LABEL = {
-  pending: 'ממתין לחתימה', signed: 'נחתם', done: 'הורד ונמחק מהשרת', gone: 'לא זמין עוד', error: 'אין חיבור לשרת',
-  checking: 'בודק…',
+  pending: t('ממתין לחתימה', 'Waiting for signature'), signed: t('נחתם', 'Signed'), done: t('הורד ונמחק מהשרת', 'Downloaded and deleted'), gone: t('לא זמין עוד', 'No longer available'), error: t('אין חיבור לשרת', 'Cannot reach the server'),
+  checking: t('בודק…', 'Checking…'),
 };
 const SETTLE_MS = 3 * 60 * 1000;   // how long a "not found" answer must repeat before it is believed
 
@@ -1040,7 +1085,7 @@ function renderSent() {
       li = el('li');
       li.dataset.id = entry.id;
       const info = el('div', 'info');
-      info.append(el('strong', '', entry.name || 'מסמך'), el('span', 'when', new Date(entry.at).toLocaleDateString('he-IL')));
+      info.append(el('strong', '', entry.name || t('מסמך', 'Document')), el('span', 'when', new Date(entry.at).toLocaleDateString(t('he-IL', 'en-GB')) + (entry.fileKey ? t(' · מוגן בסיסמה', ' · Password') : '')));
       li.append(info, el('span', 'state', SENT_LABEL.checking), el('div', 'row-actions'));
     }
     if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
@@ -1051,27 +1096,44 @@ function renderSent() {
 function showSentState(li, entry, st) {
   if (li.dataset.state === st || !li.isConnected) return;
   const held = li.contains(document.activeElement);
-  const state = li.querySelector('.state'), actions = li.querySelector('.row-actions'), name = entry.name || 'מסמך';
-  if (li.dataset.state && st === 'signed') say('המסמך ' + name + ' נחתם.');
+  const state = li.querySelector('.state'), actions = li.querySelector('.row-actions'), name = entry.name || t('מסמך', 'Document');
+  if (li.dataset.state && st === 'signed') say(t('המסמך ', 'The document ') + name + t(' נחתם.', ' has been signed.'));
   li.dataset.state = st;
   state.textContent = SENT_LABEL[st] || st;
   state.dataset.state = st;
   actions.textContent = '';
-  if (st === 'signed') actions.append(rowButton('פתיחה והורדה', () => collect(entry), true, name));
-  if (st === 'pending') actions.append(rowButton('העתקת הקישור', () => copyText(linkFor(entry)), false, name), rowButton('ביטול', () => cancelSent(entry), false, name));
-  if (st === 'done' || st === 'gone') actions.append(rowButton('הסרה מהרשימה', () => { dropSent(entry.id); renderSent(); }, false, name));
+  if (st === 'signed') actions.append(rowButton(t('פתיחה והורדה', 'Open and download'), () => collect(entry), true, name));
+  if (st === 'pending') actions.append(rowButton(t('העתקת הקישור', 'Copy link'), () => copyText(linkFor(entry)), false, name), rowButton(t('ביטול', 'Cancel'), () => cancelSent(entry), false, name));
+  if (st === 'done' || st === 'gone') actions.append(rowButton(t('הסרה מהרשימה', 'Remove from list'), () => { dropSent(entry.id); renderSent(); }, false, name));
   if (held) moveFocus(actions.querySelector('button') || $('sentRefresh'));
 }
 
 // The sender takes a document back: it is removed from the server and its link stops working.
-async function cancelSent(entry) {
-  busy('מוחק את המסמך מהשרת…');
+// Deletes a document from the server; true only when it is known to be gone. Right after a document
+// is created the storage can wrongly answer "not found" (see sentState), so for a new one that
+// answer is retried and never taken as proof: the entry holds the only code that can delete it.
+let removeWaits = [0, 2000, 3000, 5000, 10000, 10000, 15000];
+// A signed copy may also be new, whenever its link was made: there the answer counts once it repeats.
+async function removeFromServer(entry, signedCopy) {
+  const fresh = Date.now() - entry.at < SETTLE_MS;
   try {
-    const res = await api('DELETE', entry.id, entry.owner);
-    if (res.ok || res.status === 404) { dropSent(entry.id); toast('המסמך נמחק מהשרת והקישור בוטל.'); }
-    else toast('לא הצלחתי למחוק את המסמך. מנסים שוב בעוד רגע.');
-  } catch (e) {
-    toast('לא הצלחתי למחוק את המסמך. בודקים את החיבור ומנסים שוב.');
+    for (const wait of removeWaits) {
+      if (wait) await sleep(wait);
+      const res = await api('DELETE', entry.id, entry.owner);
+      if (res.ok) return true;
+      if (res.status !== 404) return false;
+      if (!fresh && !signedCopy) return true;
+    }
+    return !!signedCopy;
+  } catch (e) { console.error(e); }
+  return false;
+}
+
+async function cancelSent(entry) {
+  busy(t('מוחק את המסמך מהשרת…', 'Deleting the document from the server…'));
+  try {
+    if (await removeFromServer(entry)) { dropSent(entry.id); toast(t('המסמך נמחק מהשרת והקישור בוטל.', 'The document was deleted from the server and the link no longer works.')); }
+    else toast(t('לא הצלחתי למחוק את המסמך. בודקים את החיבור ומנסים שוב.', 'The document could not be deleted. Check your connection and try again.'));
   } finally {
     busy('');
     renderSent();
@@ -1081,15 +1143,15 @@ async function cancelSent(entry) {
 // The sender opens the signed copy. It stays on the server until the sender saves it.
 async function collect(entry) {
   if (!libsReady()) return;
-  busy('מוריד את המסמך החתום…');
+  busy(t('מוריד את המסמך החתום…', 'Downloading the signed document…'));
   try {
     const res = await api('GET', entry.id + '/signed', entry.owner);
-    if (!res.ok) { toast('המסמך החתום לא נמצא בשרת.'); renderSent(); return; }
-    const file = await unseal(unb64u(entry.key), new Uint8Array(await res.arrayBuffer()));
+    if (!res.ok) { toast(t('המסמך החתום לא נמצא בשרת.', 'The signed document was not found on the server.')); renderSent(); return; }
+    const file = await unseal(unb64u(entry.fileKey || entry.key), new Uint8Array(await res.arrayBuffer()));
     await showDocument(file.bytes, file.name, { collect: entry });
   } catch (e) {
     console.error(e);
-    toast('לא הצלחתי לפתוח את המסמך החתום.');
+    toast(t('לא הצלחתי לפתוח את המסמך החתום.', 'The signed document could not be opened.'));
   } finally {
     busy('');
   }
@@ -1106,14 +1168,13 @@ function collectOut() {
 async function removeCollected() {
   const entry = S.collect;
   if (!entry || entry.done) return;
-  busy('מוחק את העותק מהשרת…');
+  busy(t('מוחק את העותק מהשרת…', 'Deleting the copy from the server…'));
   try {
-    const res = await api('DELETE', entry.id, entry.owner);
-    if (!res.ok && res.status !== 404) throw new Error('delete refused: ' + res.status);
+    if (!await removeFromServer(entry, true)) throw new Error('not deleted');
     entry.done = true;
     updateSent(entry.id, { done: true });
   } catch (e) {
-    toast('לא הצלחתי למחוק כרגע. אפשר לנסות שוב, והעותק יימחק מעצמו בתוך שבוע.');
+    toast(t('לא הצלחתי למחוק כרגע. אפשר לנסות שוב, והעותק יימחק מעצמו בתוך שבוע.', 'It could not be deleted right now. You can try again, and the copy will be deleted by itself within a week.'));
   } finally {
     busy('');
     updateChrome();
@@ -1128,14 +1189,15 @@ async function removeCollected() {
 let linkWaits = [0, 2000, 3000, 5000, 10000, 10000, 15000];
 
 async function openLink(id, keyText) {
+  $('passSheet').hidden = true; shield();
   if (!libsReady()) return;
-  busy('פותח את המסמך…');
+  busy(t('פותח את המסמך…', 'Opening the document…'));
   try {
     const key = unb64u(keyText), token = await signerToken(key);
     let res;
     for (let i = 0; i < linkWaits.length; i++) {
       if (i) {
-        busy(i < 4 ? 'מחפש את המסמך…' : 'המסמך עדיין לא נמצא. ייתכן שהקישור כבר לא בתוקף. בודק עוד רגע…');
+        busy(i < 4 ? t('מחפש את המסמך…', 'Looking for the document…') : t('המסמך עדיין לא נמצא. ייתכן שהקישור כבר לא בתוקף. בודק עוד רגע…', 'The document has not been found yet. The link may no longer be valid. Checking a little longer…'));
         await sleep(linkWaits[i]);
       }
       res = await api('GET', id, token);
@@ -1143,30 +1205,93 @@ async function openLink(id, keyText) {
     }
     if (res.status === 410) {
       const mine = loadSent().find(e => e.id === id && !e.done);
-      if (mine) await collect(mine); else restart('המסמך הזה כבר נחתם.');
+      if (mine) await collect(mine); else restart(t('המסמך הזה כבר נחתם.', 'This document has already been signed.'));
       return;
     }
-    if (!res.ok) { restart('הקישור כבר לא בתוקף. ייתכן שהמסמך נחתם, בוטל, או שעבר יותר משבוע. אם הקישור נוצר ממש עכשיו, מנסים שוב בעוד דקה.'); return; }
+    if (res.status === 403) { askPassword(id, key, token); return; }
+    if (!res.ok) { restart(t('הקישור כבר לא בתוקף. ייתכן שהמסמך נחתם, בוטל, או שעבר יותר משבוע. אם הקישור נוצר ממש עכשיו, מנסים שוב בעוד דקה.', 'This link is no longer valid. The document may have been signed or cancelled, or more than a week has passed. If the link was created just now, try again in a minute.')); return; }
     const file = await unseal(key, new Uint8Array(await res.arrayBuffer()));
     await showDocument(file.bytes, file.name, { link: { id, key, token } });
   } catch (e) {
     console.error(e);
-    restart('לא הצלחתי לפתוח את המסמך מהקישור. בודקים שהקישור הועתק במלואו ומנסים שוב.');
+    restart(t('לא הצלחתי לפתוח את המסמך מהקישור. בודקים שהקישור הועתק במלואו ומנסים שוב.', 'The document could not be opened from this link. Check that the whole link was copied and try again.'));
   } finally {
     busy('');
   }
 }
 
+// A document with a password: the server hands over the encrypted file only for the right one.
+let locked = null;
+
+function askPassword(id, key, linkToken) {
+  locked = { id, key, linkToken };
+  $('passIn').value = ''; showPassword(false); passwordError('');
+  $('passLang').href = (EN ? '/' : '/en/') + location.hash;
+  openSheet('passSheet', $('passIn'));
+}
+function showPassword(on) {
+  $('passIn').type = on ? 'text' : 'password';
+  $('passShow').setAttribute('aria-pressed', String(on));
+}
+function passwordError(text) {
+  $('passError').textContent = text; $('passError').hidden = !text;
+  $('passIn').setAttribute('aria-invalid', String(!!text));
+}
+
+async function tryPassword() {
+  const doc = locked;
+  if (!doc) return;
+  if (!cleanPassword($('passIn').value)) { passwordError(t('צריך לכתוב את הסיסמה.', 'Type the password.')); $('passIn').focus(); return; }
+  let problem = '';
+  passwordError('');
+  busy(t('בודק את הסיסמה…', 'Checking the password…'));
+  try {
+    const fileKey = await passwordKey(doc.key, $('passIn').value), token = await signerToken(fileKey);
+    const extra = { 'X-Link-Token': doc.linkToken };
+    let res;
+    for (const wait of [0, 2000, 4000]) {      // a new document can be missed for a moment (see linkWaits)
+      if (wait) await sleep(wait);
+      res = await api('GET', doc.id, token, null, extra);
+      if (res.status !== 404) break;
+    }
+    if (res.ok) {
+      const file = await unseal(fileKey, new Uint8Array(await res.arrayBuffer()));
+      closePassword();
+      await showDocument(file.bytes, file.name, { link: { id: doc.id, key: fileKey, token, extra } });
+    } else if (res.status === 410) {
+      closePassword();
+      restart(t('המסמך הזה כבר נחתם.', 'This document has already been signed.'));
+    } else if (res.status === 403) problem = t('הסיסמה לא נכונה. בודקים אותה ומנסים שוב.', 'That password is not right. Check it and try again.');
+    else if (res.status === 429) problem = t('היו יותר מדי ניסיונות. מנסים שוב בעוד דקה.', 'Too many attempts. Try again in a minute.');
+    else problem = t('המסמך לא נמצא. ייתכן שהוא בוטל. אפשר לנסות שוב בעוד דקה.', 'The document was not found. It may have been cancelled. You can try again in a minute.');
+  } catch (e) {
+    console.error(e);
+    problem = t('לא הצלחתי לפתוח את המסמך. בודקים את החיבור ומנסים שוב.', 'The document could not be opened. Check your connection and try again.');
+    if (!locked) restart(problem);
+  } finally {
+    busy('');
+    if (problem && locked) { passwordError(problem); $('passIn').select(); $('passIn').focus(); }
+  }
+}
+function closePassword() { locked = null; $('passIn').value = ''; $('passSheet').hidden = true; shield(); }
+
+// The sender adds a password to the link that was just made.
+function setPassword() {
+  const text = cleanPassword($('passNew').value);
+  if (text.length < MIN_PASSWORD) { toast(t('הסיסמה צריכה להיות באורך 8 תווים לפחות.', 'The password needs at least 8 characters.')); $('passNew').focus(); return; }
+  makeLink(text);
+}
+
 function route() {
   const m = LINK_RE.exec(location.hash);
   if (m) openLink(m[1], m[2]);
-  else if (location.hash.startsWith('#d=')) restart('הקישור לא שלם. מעתיקים אותו שוב במלואו ומנסים שוב.');
+  else if (location.hash.startsWith('#d=')) restart(t('הקישור לא שלם. מעתיקים אותו שוב במלואו ומנסים שוב.', 'The link is incomplete. Copy the whole link and try again.'));
   else renderSent();
 }
 
 /* ---------- wiring ---------- */
 
-function closeSend() { $('sendSheet').hidden = true; shield(); restart(); }
+function closeSend() { sendEntry = null; $('passShown').textContent = ''; $('sendSheet').hidden = true; shield(); restart(); }
 
 $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => openFile(e.target.files[0]));
@@ -1184,11 +1309,23 @@ $('padCancel').addEventListener('click', closePad);
 $('sendShare').addEventListener('click', shareLink);
 $('sendCopy').addEventListener('click', () => copyText(sendLink));
 $('sendClose').addEventListener('click', closeSend);
+$('passOpen').addEventListener('click', () => {
+  const open = $('passBox').hidden;
+  $('passBox').hidden = !open; $('passOpen').setAttribute('aria-expanded', String(open));
+  if (open) focusOn($('passNew'));
+});
+$('passSet').addEventListener('click', setPassword);
+$('passNew').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setPassword(); } });
+$('passGo').addEventListener('click', tryPassword);
+$('passIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tryPassword(); } });
+$('passShow').addEventListener('click', () => showPassword($('passIn').type === 'password'));
+$('passCancel').addEventListener('click', () => { closePassword(); restart(); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !$('busy').hidden) return;
   if (!$('toast').hidden && $('toast').querySelector('button')) { hideToast(); return; }
   if (!$('padSheet').hidden) closePad();
   else if (!$('sendSheet').hidden) closeSend();
+  else if (!$('passSheet').hidden) { closePassword(); restart(); }
 });
 $('sentRefresh').addEventListener('click', renderSent);
 // The footer keeps clear of the action bar, whatever the bar's height.

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<!-- A page of text: the only code it runs is the site's accessibility menu, and it sends nothing anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility statement · Sign a document</title>
+<meta name="theme-color" content="#2a3ce6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/a11y.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="row">
+    <p class="site-name"><a href="/en/"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>Sign a document</span></a></p>
+    <div class="tools"><a class="btn small lang" id="lang" href="/accessibility" lang="he" hreflang="he">עברית</a></div>
+  </div>
+</header>
+
+<main id="main" class="doc" tabindex="-1">
+<div class="doc-head">
+<h1>Accessibility statement</h1>
+<p class="updated">Last updated: 29 December 2026</p>
+</div>
+<p>It matters to us that everyone can send a document for signing and sign one, including people who use only a keyboard, a screen reader, magnification or other assistive technology. The site is run by Haltyx.</p>
+
+<h2>The level we aimed for</h2>
+<p>The site was built to the Web Content Accessibility Guidelines, WCAG 2.1, at level AA. These guidelines include the requirements of WCAG 2.0 level AA, on which Israeli Standard 5568 is based.</p>
+<p>We tested the site ourselves, as described below. It has not been checked by a licensed accessibility expert, so we do not claim full compliance with the standard.</p>
+
+<h2>What was done on the site</h2>
+<ul>
+  <li>Everything can be done with a keyboard alone: choosing a document, adding a signature spot, moving and resizing it, creating a link, signing and downloading the signed document.</li>
+  <li>You can sign without drawing: in the signing window, choose “Type” and write your name.</li>
+  <li>The text of each page of the document is also given to screen readers, with a heading for each page, so the document can be read before it is signed.</li>
+  <li>Changes on the screen (messages, the state of a document, the end of an action) are announced to screen readers.</li>
+  <li>Dialogs receive focus when they open, close with the Escape key, and return focus to where they were opened from.</li>
+  <li>Every page starts with a “Skip to content” link and has ordered headings and marked navigation areas.</li>
+  <li>The site is available in Hebrew and in English. The language button is at the top of every page, and a person who received a signing link can also change the language before signing.</li>
+  <li>The colour contrast of text and controls meets level AA, and keyboard focus is shown with a clear outline.</li>
+  <li>Buttons and touch areas are at least 44 pixels in size.</li>
+  <li>The site is adapted to phones, works at browser zoom of up to 400% without sideways scrolling, and has no flashing content.</li>
+  <li>In the drawing on the home page the signature is written once, for about two seconds, and a turning mark appears while you wait. If your device is set to reduce motion, they are shown without movement.</li>
+</ul>
+
+<h2>The accessibility menu</h2>
+<p>At the top of every page an “Accessibility” button (on a phone, only its icon, a human figure) opens a menu for adjusting how the site looks. The menu is an extra convenience and does not replace building the site itself to the guidelines.</p>
+<ul>
+  <li><strong>Text size:</strong> normal, large (125%) or very large (150%).</li>
+  <li><strong>High contrast:</strong> white and yellow text on a black background.</li>
+  <li><strong>Shades of grey.</strong></li>
+  <li><strong>Highlight links.</strong></li>
+  <li><strong>Text spacing:</strong> more room between lines, letters and words.</li>
+  <li><strong>Keep messages until closed,</strong> instead of disappearing after six seconds.</li>
+</ul>
+<p>The choices are kept only in this browser and apply to every page of the site. “Reset settings” brings back the normal display. The menu opens and closes with the keyboard, and also closes with Escape.</p>
+
+<h2>Keyboard shortcuts</h2>
+<ul>
+  <li>Tab and Shift+Tab: move between controls.</li>
+  <li>When a signature spot has focus: the arrow keys move it, Shift with the arrow keys resizes it, Delete removes it.</li>
+  <li>Enter on a signature spot or on the “Sign” button: opens the signing window.</li>
+  <li>Escape: closes a window.</li>
+</ul>
+
+<h2>How the site was tested</h2>
+<ul>
+  <li>An automatic check with axe-core (version 4.14), with no findings. The sending and signing screens were checked in the normal display, in high contrast and with all the accessibility menu options together, in Hebrew and in English.</li>
+  <li>The whole process, from the sender to the signer and back, using only a keyboard.</li>
+  <li>Calculated contrast for the colour combinations on the site.</li>
+  <li>A window of 320 by 256 pixels, equal to 400% zoom on an ordinary screen, also with the largest text size in the menu.</li>
+  <li>Signing a document with all the menu options on together, and checking that the signature and its colour in the signed file did not change.</li>
+</ul>
+<p>The tests were done in the Chrome browser on a computer. The site has not yet been tested with actual screen readers (such as NVDA, VoiceOver and TalkBack), in Safari or Firefox, or on iPhones.</p>
+
+<h2>Known limitations</h2>
+<ul>
+  <li><strong>Scanned documents.</strong> A document that is an image or a scan has no text, so a screen reader cannot read it aloud. The site says so on every such page.</li>
+  <li><strong>Document structure.</strong> The text of the document is read line by line. Headings, tables and lists in the original are not marked as such. In lines that mix Hebrew and English the word order may be wrong.</li>
+  <li><strong>Placing the signature spot.</strong> A person who cannot see the document can add a signature spot and move it with the keyboard, and the site reads out its position as a percentage of the page, but there is no way to confirm without sight that it is exactly on the signature line.</li>
+  <li><strong>The signed document.</strong> The resulting file is no more accessible than the original, and the signature is placed in it as an image.</li>
+  <li><strong>Short messages.</strong> Messages at the top of the screen disappear after six seconds. If you need more time, choose “Keep messages until closed” in the accessibility menu.</li>
+  <li><strong>The menu and the document.</strong> The menu’s text size enlarges the site’s text, not the document itself. To enlarge the document, use your browser’s zoom. In high contrast the document and the signing area keep their own colours. Shades of grey change only the display, and the signed file keeps its original colours.</li>
+</ul>
+
+<h2>Had a problem? We would like to hear about it</h2>
+<p>If something on the site is not accessible to you, or you need an adjustment, write to <a href="mailto:support@haltyx.com">support@haltyx.com</a>. It helps to say on which page and in which action you had difficulty, and which browser and assistive technology you used. We will try to deal with it promptly.</p>
+<p>The site has no physical place that receives visitors, and the service is provided online only.</p>
+</main>
+
+<footer class="site">
+  <nav class="legal" aria-label="About this site">
+    <a href="/en/">Home page</a>
+    <a href="/en/privacy">Privacy policy</a>
+    <a href="/en/terms">Terms of use</a>
+    <a href="/en/accessibility" aria-current="page">Accessibility statement</a>
+  </nav>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<!-- The page may load code only from its own folder and may not send data anywhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get a document signed with one link</title>
+<meta name="description" content="Send a PDF for signing with one link. The document is encrypted in your browser, and the server only keeps an encrypted file that is deleted after signing and downloading.">
+<meta name="theme-color" content="#2a3ce6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/a11y.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top" id="top">
+  <div class="row">
+    <h1><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>Sign a document</span></h1>
+    <div class="tools">
+      <a class="btn small lang" id="lang" href="/" lang="he" hreflang="he">עברית</a>
+      <button class="btn small" id="restart" hidden>New document</button>
+    </div>
+  </div>
+  <div class="hint-row">
+    <p id="hint" tabindex="-1" hidden></p>
+    <button class="btn small" id="addSpot" hidden>Add signature spot</button>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <div id="home">
+    <section class="hero" aria-labelledby="homeTitle">
+      <div class="hero-in">
+        <div class="hero-copy">
+          <p id="notice" class="notice" role="alert" tabindex="-1" hidden></p>
+          <h2 id="homeTitle" tabindex="-1">Get a document signed with one link</h2>
+          <p class="lead">Choose a PDF, mark where to sign and send a link. The person who gets it sees the document and signs, and the signed copy comes back here.</p>
+          <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+          <button class="btn cta" id="pick">Choose a PDF</button>
+          <p class="trust">No sign-up and no charge. Files up to 10 MB.</p>
+        </div>
+        <svg class="hero-art" viewBox="0 0 600 540" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="gPen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4353c9"/><stop offset=".35" stop-color="#1b2670"/><stop offset="1" stop-color="#0c1238"/></linearGradient>
+            <linearGradient id="gTip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8d97c4"/></linearGradient>
+          </defs>
+          <g transform="rotate(8 320 270)"><rect x="150" y="34" width="350" height="470" rx="14" fill="#aeb8ff"/></g>
+          <g transform="rotate(-4 300 280)">
+            <rect x="122" y="50" width="366" height="482" rx="14" fill="#1625a3"/>
+            <path fill="#fff" d="M124 36h304l46 46v424a14 14 0 0 1-14 14H124a14 14 0 0 1-14-14V50a14 14 0 0 1 14-14z"/>
+            <path fill="#d5dbff" d="M428 36v32a14 14 0 0 0 14 14h32z"/>
+            <g fill="#10184a"><rect x="156" y="92" width="136" height="16" rx="8"/></g>
+            <g fill="#dde1f3">
+              <rect x="156" y="136" width="276" height="10" rx="5"/><rect x="156" y="160" width="276" height="10" rx="5"/><rect x="156" y="184" width="206" height="10" rx="5"/>
+              <rect x="156" y="226" width="276" height="10" rx="5"/><rect x="156" y="250" width="276" height="10" rx="5"/><rect x="156" y="274" width="276" height="10" rx="5"/><rect x="156" y="298" width="140" height="10" rx="5"/>
+            </g>
+            <rect x="186" y="430" width="224" height="3" rx="1.5" fill="#10184a"/>
+            <path class="ink" pathLength="1" d="M190 412c6-52 46-66 52-26 5 38-32 40-36 6-2-44 42-46 58-8 10 26 26 30 26 6 0-22 18-18 22 4 4 18 20 18 20 0 0-14 14-12 20 2 6 14 16 20 30 14"/>
+            <path fill="#d9431f" d="M44 398h100l30 32-30 32H44z" transform="translate(4 6)" opacity=".28"/>
+            <path fill="#ff6b47" d="M36 392h106l32 34-32 34H36a8 8 0 0 1-8-8v-52a8 8 0 0 1 8-8z"/>
+            <text class="tab-t" x="90" y="433" text-anchor="middle">Sign here</text>
+          </g>
+          <g transform="translate(384 408) rotate(38)">
+            <path fill="#10184a" opacity=".16" d="M0 0 46 14c30 4 60 12 90 14h300v22H134c-30-2-60-10-88-20z"/>
+            <path fill="url(#gTip)" d="M0 0 46-12v24z"/>
+            <path fill="url(#gPen)" d="M44-13c30-5 60-6 90-6h300v38H134c-30 0-60-1-90-6z"/>
+            <path fill="#cfd6ff" d="M150-19h10v38h-10z"/>
+            <path fill="#8794f2" opacity=".55" d="M170-13h260v5H170z"/>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <section id="sent" aria-labelledby="sentTitle" hidden>
+      <div class="sent-head">
+        <h3 id="sentTitle">Documents I sent</h3>
+        <button class="btn small" id="sentRefresh">Refresh</button>
+      </div>
+      <ul id="sentList"></ul>
+      <p class="fine">This list is kept only in this browser. You collect the signed document here, on the device that created the link.</p>
+    </section>
+
+    <section class="steps" aria-labelledby="stepsTitle">
+      <h3 id="stepsTitle">How it works</h3>
+      <ol role="list">
+        <li>
+          <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
+            <rect x="92" y="22" width="150" height="190" rx="10" fill="#fff"/>
+            <rect x="114" y="44" width="70" height="9" rx="4.5" fill="#10184a"/>
+            <g fill="#d5dbff"><rect x="114" y="68" width="106" height="7" rx="3.5"/><rect x="114" y="84" width="106" height="7" rx="3.5"/><rect x="114" y="100" width="70" height="7" rx="3.5"/></g>
+            <rect x="112" y="124" width="92" height="38" rx="6" fill="#ffe3db" stroke="#c23a17" stroke-width="3" stroke-dasharray="8 6"/>
+            <path d="M196 146l0 36 9-8 7 15 8-4-7-14h12z" fill="#10184a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+          </svg>
+          <strong>Mark where to sign</strong>
+          <span>Tap the document where the signature should go.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
+            <path fill="#2a3ce6" d="M70 46h180a18 18 0 0 1 18 18v58a18 18 0 0 1-18 18H112l-30 26v-26H70a18 18 0 0 1-18-18V64a18 18 0 0 1 18-18z"/>
+            <g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"><path d="M152 104l-10 10a17 17 0 0 1-24-24l16-16a17 17 0 0 1 24 0"/><path d="M168 82l10-10a17 17 0 0 1 24 24l-16 16a17 17 0 0 1-24 0" transform="translate(0 2)"/></g>
+          </svg>
+          <strong>Send one link</strong>
+          <span>By WhatsApp, email or any other way, to the person who needs to sign.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
+            <rect x="92" y="22" width="150" height="190" rx="10" fill="#fff"/>
+            <rect x="114" y="44" width="70" height="9" rx="4.5" fill="#10184a"/>
+            <g fill="#d5dbff"><rect x="114" y="68" width="106" height="7" rx="3.5"/><rect x="114" y="84" width="106" height="7" rx="3.5"/></g>
+            <path fill="none" stroke="#2a3ce6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M118 142c3-26 23-32 26-12 2 18-16 20-18 2-1-22 21-22 29-4 5 13 13 15 13 3 0-11 9-9 11 2 2 9 10 9 10 0 2-6 10 2 16 6"/>
+            <rect x="114" y="154" width="106" height="2.5" rx="1" fill="#10184a"/>
+            <circle cx="236" cy="50" r="27" fill="#ff6b47"/><path d="M223 51l9 9 17-19" fill="none" stroke="#10184a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <strong>Get it back signed</strong>
+          <span>They sign with a finger, a mouse or by typing their name, and the signed document appears here.</span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="care" aria-labelledby="careTitle">
+      <div class="care-in">
+        <h3 id="careTitle">What happens to your document</h3>
+        <ul role="list">
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="13" y="5" width="22" height="38" rx="4"/><path d="M21 37h6"/><path d="M19 21h10v8H19zM21 21v-3a3 3 0 0 1 6 0v3"/></svg>
+            <strong>On your device</strong>
+            <span>The document is encrypted here, before it is sent.</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="7" y="8" width="34" height="13" rx="3"/><rect x="7" y="27" width="34" height="13" rx="3"/><path d="M14 14.5h.01M14 33.5h.01M22 14.5h12M22 33.5h12"/></svg>
+            <strong>On the server</strong>
+            <span>Only an encrypted file is kept, and the server cannot read it.</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M9 13h30M19 13V8h10v5M13 13l2 28h18l2-28M21 21v12M27 21v12"/></svg>
+            <strong>After signing</strong>
+            <span>The copy waiting to be signed is deleted on signing, and the signed copy is deleted after it is downloaded. Anything left is deleted by itself after a week.</span>
+          </li>
+        </ul>
+        <p class="access-note">You can use the site with a keyboard alone and with a screen reader, and change how it looks with the accessibility button at the top of the page. Details are in the <a href="/en/accessibility">accessibility statement</a>.</p>
+      </div>
+    </section>
+  </div>
+
+  <section id="work" aria-label="Document" hidden>
+    <div id="pages" dir="ltr"></div>
+  </section>
+</main>
+
+<div id="bar" role="region" aria-label="Actions" hidden></div>
+
+<footer class="site" id="siteFooter">
+  <nav class="legal" aria-label="About this site">
+    <a href="/en/privacy">Privacy policy</a>
+    <a href="/en/terms">Terms of use</a>
+    <a href="/en/accessibility">Accessibility statement</a>
+  </nav>
+</footer>
+
+<div class="sheet" id="padSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="padTitle" tabindex="-1">
+    <h2 id="padTitle">Your signature</h2>
+    <div class="modes" role="group" aria-label="How to sign">
+      <button class="btn small" id="padModeDraw" aria-pressed="true">Draw</button>
+      <button class="btn small" id="padModeType" aria-pressed="false">Type</button>
+    </div>
+    <div id="padDraw">
+      <p>Sign inside the box with your finger or mouse. If you cannot draw, choose “Type”.</p>
+      <div id="padBox"><canvas id="padCanvas" role="img" aria-label="Area for drawing the signature. To sign without drawing, choose Type."></canvas></div>
+    </div>
+    <div id="padType" hidden>
+      <label for="padName">Type your full name. It will appear in the document as your signature</label>
+      <input id="padName" type="text" autocomplete="name" maxlength="60" dir="auto">
+      <div id="padTyped"><img id="padTypedImg" alt="" hidden></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="padOk">Confirm</button>
+      <button class="btn" id="padClear">Clear</button>
+      <button class="btn" id="padCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sendSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sendTitle" aria-describedby="sendText" tabindex="-1">
+    <h2 id="sendTitle">Your link is ready</h2>
+    <p id="sendText">Send the link to the person who needs to sign. Once they have signed, the document appears here under “Documents I sent”.</p>
+    <label for="linkText" class="sr-only">Link to send</label>
+    <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
+    <p class="fine">The link works for one week. <span id="anyone">Anyone who has it can open the document and sign it.</span></p>
+    <button class="btn" id="passOpen" aria-expanded="false" aria-controls="passBox">Protect with a password</button>
+    <div id="passBox" hidden>
+      <label for="passNew">Password for opening the document (at least 8 characters)</label>
+      <div class="field-row">
+        <input class="field" id="passNew" type="text" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passHelp">
+        <button class="btn" id="passSet">Turn on</button>
+      </div>
+      <p class="fine" id="passHelp">Turning on the password replaces the link. If you already sent it, send the new one. A good password: two words and a number, not a date or a phone number.</p>
+    </div>
+    <p id="passDone" class="pass-done" tabindex="-1" hidden>This link has a password: <strong id="passShown" dir="auto"></strong><br>Send it separately from the link, for example by phone. It is not kept on this site and cannot be recovered.</p>
+    <p id="oldNote" class="warn" hidden>The earlier link, without the password, still works. You can cancel it under “Documents I sent”.</p>
+    <p id="linkNote" class="warn" hidden>This is a local link. It will work for other people only once the site is online.</p>
+    <p id="keepNote" class="warn" hidden>This browser does not keep data, so the signed document will not come back here. The signer can save a copy and send it to you.</p>
+    <div class="actions">
+      <button class="btn primary" id="sendShare">Share link</button>
+      <button class="btn" id="sendCopy">Copy link</button>
+      <button class="btn" id="sendClose">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="passSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="passTitle" aria-describedby="passText" tabindex="-1">
+    <h2 id="passTitle">This document has a password</h2>
+    <p id="passText">Enter the password you got from the sender.</p>
+    <label for="passIn">Password</label>
+    <div class="field-row">
+      <input class="field" id="passIn" type="password" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passError">
+      <button class="btn" id="passShow" aria-pressed="false">Show</button>
+    </div>
+    <p id="passError" class="pass-error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn primary" id="passGo">Open document</button>
+      <button class="btn" id="passCancel">Cancel</button>
+    </div>
+    <p class="pass-lang"><a id="passLang" href="/" lang="he" hreflang="he">עברית</a></p>
+  </div>
+</div>
+
+<div id="busy" role="region" aria-label="Please wait" hidden></div>
+<div id="toast" role="region" aria-label="Message" hidden></div>
+<div id="live" class="sr-only" role="status" aria-live="polite"></div>
+
+<script src="/vendor/pdfjs/pdf.min.js"></script>
+<script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

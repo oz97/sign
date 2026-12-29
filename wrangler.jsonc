@@ -14,6 +14,8 @@
   "kv_namespaces": [{ "binding": "DOCS" }],
   // At most 20 uploads a minute from one address.
   "ratelimits": [
-    { "name": "UPLOADS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+    { "name": "UPLOADS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    // At most 10 password attempts a minute on one document.
+    { "name": "GUESSES", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
   ]
 }

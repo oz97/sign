@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<!-- A page of text: the only code it runs is the site's accessibility menu, and it sends nothing anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Sign a document</title>
+<meta name="theme-color" content="#2a3ce6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/a11y.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="row">
+    <p class="site-name"><a href="/en/"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>Sign a document</span></a></p>
+    <div class="tools"><a class="btn small lang" id="lang" href="/privacy" lang="he" hreflang="he">עברית</a></div>
+  </div>
+</header>
+
+<main id="main" class="doc" tabindex="-1">
+<div class="doc-head">
+<h1>Privacy policy</h1>
+<p class="updated">Last updated: 29 December 2026</p>
+</div>
+<p>This is a translation of the <a href="/privacy" lang="he" hreflang="he">Hebrew version</a>. If the two differ, the Hebrew version applies.</p>
+<h2>In short</h2>
+<ul>
+  <li>The site has no user accounts, cookies, tracking tools or advertising.</li>
+  <li>A document sent for signing is encrypted in your browser before it goes to the server. The encryption key is only in the link (and if a password was set, it is needed too), so we have no way to read the document.</li>
+  <li>The copy waiting to be signed is deleted from the server on signing, and the signed copy is deleted after the sender downloads it and confirms the deletion. A document nobody dealt with is deleted by itself after a week.</li>
+</ul>
+
+<h2>Who runs the site</h2>
+<p>The site is run by Haltyx (“we”). For any privacy question or request, write to <a href="mailto:support@haltyx.com">support@haltyx.com</a>.</p>
+
+<h2>What information is kept, and where</h2>
+<h3>On the server</h3>
+<ul>
+  <li><strong>The encrypted document.</strong> The document, its name and the signature are encrypted in the browser (AES-GCM with a 256-bit key) before upload. The encryption key is the part of the link after the # sign, and browsers do not send that part to the server. The server therefore holds a file that cannot be read without the link. If the sender set a password, the key is worked out in the browser from the link and the password together, and both are needed. The password itself is not sent to the server and is not kept.</li>
+  <li><strong>Access codes, in hashed form.</strong> One lets the signer download the document and return it signed. The other lets the sender collect the signed document and delete it. A document with a password has a third code, which identifies the link so that the site knows to ask for the password. The server keeps only a hash of these codes.</li>
+  <li><strong>The time</strong> the document was created.</li>
+</ul>
+<p>We do not keep a name, email address, phone number or any other identifying detail of the sender or the signer, and we do not ask for them.</p>
+
+<h3>IP address and technical data</h3>
+<p>To keep the server from being flooded, uploads from one IP address are limited to about 20 a minute. The address is used only for this count, and we do not keep it. For a document with a password, attempts to open it are also limited, to between a few and a few dozen a minute. They are counted by the document’s identifier. The site is hosted by Cloudflare, which, like any hosting provider, processes IP addresses and technical data about visits (such as browser type and time of request) in order to deliver the pages and protect its network. Request logging on our server is turned off.</p>
+
+<h3>In your browser</h3>
+<p>When you create a signing link, your browser keeps the “Documents I sent” list in its local storage (localStorage): the document’s name, the time it was created, its identifier, the encryption key and the owner code. For a document with a password, the key worked out from it is kept there too, so that the signed copy can be opened. The password itself is not kept. This information is kept only on your device and is not sent to us. It is deleted when you remove a document from the list or clear the site’s data in your browser. This is why the signed document can only be collected on the device and in the browser that created the link.</p>
+<p>If you change how the site looks in the accessibility menu (text size, contrast and so on), your browser also keeps those choices in local storage, so that they apply to every page of the site and to your next visit. They too are kept only on your device and are not sent to us. “Reset settings” in the menu deletes them.</p>
+
+<h3>What never passes through the server</h3>
+<ul>
+  <li>Showing the document, marking where to sign, drawing the signature and typing the name all happen in the browser.</li>
+  <li>With “Sign it myself”, the document is not sent to the server at all, not even encrypted.</li>
+</ul>
+
+<h2>What it is used for</h2>
+<p>The information is used only to pass the document from the sender to the signer and back, and to protect the service against abuse. We do not use it for anything else, we do not sell it, and we do not pass it on to anyone else.</p>
+
+<h2>Do you have to provide information</h2>
+<p>You have no legal duty to give the site any information. You use the site by your own choice and with your consent. Without uploading the encrypted document to the server, it is not possible to create a signing link or to return a signed document to the sender. If you do not want a document kept on the server, even encrypted, you can use “Sign it myself”, which sends nothing.</p>
+
+<h2>How long information is kept</h2>
+<ul>
+  <li>The copy waiting to be signed is deleted when the signer finishes signing.</li>
+  <li>The signed copy is deleted when the sender downloads it and confirms the deletion.</li>
+  <li>The sender can cancel a link at any time, and the document is deleted.</li>
+  <li>A document that was not signed is deleted by itself seven days after the link was created.</li>
+  <li>A signed document that the sender did not download is deleted by itself seven days after signing. An encrypted file can therefore stay on the server for up to 14 days from when the link was created.</li>
+</ul>
+<p>A deletion may take about a minute to reach all of the hosting provider’s servers.</p>
+
+<h2>Who receives the information, and where it is stored</h2>
+<p>The encrypted files are stored by Cloudflare, Inc., which runs the servers the site works on. Its servers are spread over many countries, so the encrypted information may be stored in and pass through places outside Israel. Creating a signing link, and signing a document received by link, are consent to this. Nobody other than Cloudflare receives information from us.</p>
+
+<h2>The link is the key</h2>
+<p>Anyone who has the link can open the document and sign it, until the document is signed, cancelled or deleted. Send the link only to the person who needs to sign, and through a channel you trust.</p>
+<p>You can add a password to the link, and then the link alone is not enough. Send the password separately from the link. A password that is short or easy to guess protects less.</p>
+
+<h2>Your rights</h2>
+<p>Under Israel’s Protection of Privacy Law, 5741-1981, every person is entitled to see information held about them and to ask for incorrect information to be corrected or deleted. Because the documents are encrypted and we hold neither a key nor any identifying detail, we cannot find a particular person’s document or show what is in it. Whoever created a link can delete the document themselves from the “Documents I sent” list. For any other request, write to us at <a href="mailto:support@haltyx.com">support@haltyx.com</a> and we will do our best to help.</p>
+
+<h2>Security</h2>
+<ul>
+  <li>Encryption happens in the browser, and the key does not reach the server.</li>
+  <li>Communication with the site is encrypted (HTTPS).</li>
+  <li>The site loads no code, fonts or images from other sites, and its security policy forbids the page from sending information to any other address.</li>
+</ul>
+<p>No system is completely secure. If the link reaches the wrong hands, whoever has it will be able to open the document, unless it has a password they do not know.</p>
+
+<h2>Changes to this policy</h2>
+<p>If the policy changes, the updated text will be published on this page with the date of the update.</p>
+</main>
+
+<footer class="site">
+  <nav class="legal" aria-label="About this site">
+    <a href="/en/">Home page</a>
+    <a href="/en/privacy" aria-current="page">Privacy policy</a>
+    <a href="/en/terms">Terms of use</a>
+    <a href="/en/accessibility">Accessibility statement</a>
+  </nav>
+</footer>
+
+</body>
+</html>

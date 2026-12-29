@@ -8,8 +8,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>חתימה על מסמך בקישור אחד</title>
 <meta name="description" content="שולחים מסמך PDF לחתימה בקישור אחד. המסמך מוצפן בדפדפן, והשרת שומר רק קובץ מוצפן שנמחק אחרי החתימה וההורדה.">
-<link rel="stylesheet" href="style.css">
-<script src="a11y.js"></script>
+<meta name="theme-color" content="#2a3ce6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/a11y.js"></script>
 </head>
 <body>
 
@@ -17,8 +20,9 @@
 
 <header class="top" id="top">
   <div class="row">
-    <h1>חתימה על מסמך</h1>
+    <h1><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>חתימה על מסמך</span></h1>
     <div class="tools">
+      <a class="btn small lang" id="lang" href="/en/" lang="en" hreflang="en">English</a>
       <button class="btn small" id="restart" hidden>מסמך אחר</button>
     </div>
   </div>
@@ -30,12 +34,48 @@
 
 <main id="main" tabindex="-1">
   <div id="home">
-    <p id="notice" class="notice" role="alert" tabindex="-1" hidden></p>
-    <h2 id="homeTitle" tabindex="-1">שולחים מסמך לחתימה בקישור אחד</h2>
-    <p>בוחרים קובץ PDF, מסמנים איפה צריך לחתום ושולחים קישור. מי שמקבל אותו רואה את המסמך, חותם, והמסמך החתום חוזר לכאן.</p>
-    <input type="file" id="file" accept="application/pdf,.pdf" hidden>
-    <button class="btn primary" id="pick">בחירת מסמך PDF</button>
-    <p class="note">המסמך מוצפן במכשיר הזה לפני שהוא נשלח, והשרת שומר רק קובץ מוצפן שהוא לא יכול לקרוא. העותק שממתין לחתימה נמחק כשחותמים, העותק החתום נמחק אחרי שמורידים אותו, ומה שלא טופל נמחק מעצמו אחרי שבוע.</p>
+    <section class="hero" aria-labelledby="homeTitle">
+      <div class="hero-in">
+        <div class="hero-copy">
+          <p id="notice" class="notice" role="alert" tabindex="-1" hidden></p>
+          <h2 id="homeTitle" tabindex="-1">שולחים מסמך לחתימה בקישור אחד</h2>
+          <p class="lead">בוחרים קובץ PDF, מסמנים איפה צריך לחתום ושולחים קישור. מי שמקבל אותו רואה את המסמך, חותם, והמסמך החתום חוזר לכאן.</p>
+          <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+          <button class="btn cta" id="pick">בחירת מסמך PDF</button>
+          <p class="trust">בלי הרשמה ובלי תשלום. קובץ עד 10MB.</p>
+        </div>
+        <svg class="hero-art" viewBox="0 0 600 540" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="gPen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4353c9"/><stop offset=".35" stop-color="#1b2670"/><stop offset="1" stop-color="#0c1238"/></linearGradient>
+            <linearGradient id="gTip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8d97c4"/></linearGradient>
+          </defs>
+          <g transform="rotate(8 320 270)"><rect x="150" y="34" width="350" height="470" rx="14" fill="#aeb8ff"/></g>
+          <g transform="rotate(-4 300 280)">
+            <rect x="122" y="50" width="366" height="482" rx="14" fill="#1625a3"/>
+            <path fill="#fff" d="M124 36h304l46 46v424a14 14 0 0 1-14 14H124a14 14 0 0 1-14-14V50a14 14 0 0 1 14-14z"/>
+            <path fill="#d5dbff" d="M428 36v32a14 14 0 0 0 14 14h32z"/>
+            <g fill="#10184a"><rect x="264" y="92" width="136" height="16" rx="8"/></g>
+            <g fill="#dde1f3">
+              <rect x="156" y="136" width="276" height="10" rx="5"/><rect x="156" y="160" width="276" height="10" rx="5"/><rect x="226" y="184" width="206" height="10" rx="5"/>
+              <rect x="156" y="226" width="276" height="10" rx="5"/><rect x="156" y="250" width="276" height="10" rx="5"/><rect x="156" y="274" width="276" height="10" rx="5"/><rect x="292" y="298" width="140" height="10" rx="5"/>
+            </g>
+            <rect x="186" y="430" width="224" height="3" rx="1.5" fill="#10184a"/>
+            <path class="ink" pathLength="1" d="M398 412c-6-52-46-66-52-26-5 38 32 40 36 6 2-44-42-46-58-8-10 26-26 30-26 6 0-22-18-18-22 4-4 18-20 18-20 0 0-14-14-12-20 2-6 14-16 20-30 14"/>
+            <path fill="#d9431f" d="M44 398h100l30 32-30 32H44z" transform="translate(4 6)" opacity=".28"/>
+            <path fill="#ff6b47" d="M36 392h106l32 34-32 34H36a8 8 0 0 1-8-8v-52a8 8 0 0 1 8-8z"/>
+            <text class="tab-t" x="90" y="433" text-anchor="middle">חתימה כאן</text>
+          </g>
+          <g transform="translate(212 424) rotate(33)">
+            <path fill="#10184a" opacity=".16" d="M0 0 46 14c30 4 60 12 90 14h300v22H134c-30-2-60-10-88-20z"/>
+            <path fill="url(#gTip)" d="M0 0 46-12v24z"/>
+            <path fill="url(#gPen)" d="M44-13c30-5 60-6 90-6h300v38H134c-30 0-60-1-90-6z"/>
+            <path fill="#cfd6ff" d="M150-19h10v38h-10z"/>
+            <path fill="#8794f2" opacity=".55" d="M170-13h260v5H170z"/>
+          </g>
+        </svg>
+      </div>
+    </section>
+
     <section id="sent" aria-labelledby="sentTitle" hidden>
       <div class="sent-head">
         <h3 id="sentTitle">מסמכים ששלחתי</h3>
@@ -44,13 +84,67 @@
       <ul id="sentList"></ul>
       <p class="fine">הרשימה שמורה רק בדפדפן הזה. את המסמך החתום מקבלים כאן, במכשיר שממנו נשלח הקישור.</p>
     </section>
-    <h3 class="steps-title">איך זה עובד</h3>
-    <ol>
-      <li>מסמנים במסמך את מקום החתימה.</li>
-      <li>שולחים קישור אחד למי שצריך לחתום.</li>
-      <li>החותם פותח את הקישור וחותם באצבע, בעכבר או בהקלדת השם, והמסמך החתום מופיע אצלך.</li>
-    </ol>
-    <p class="fine access-note">אפשר להשתמש באתר גם במקלדת בלבד ועם קורא מסך, ולשנות את התצוגה בכפתור "נגישות" שבראש הדף. הפרטים ב<a href="/accessibility">הצהרת הנגישות</a>.</p>
+
+    <section class="steps" aria-labelledby="stepsTitle">
+      <h3 id="stepsTitle">איך זה עובד</h3>
+      <ol role="list">
+        <li>
+          <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
+            <rect x="92" y="22" width="150" height="190" rx="10" fill="#fff"/>
+            <rect x="150" y="44" width="70" height="9" rx="4.5" fill="#10184a"/>
+            <g fill="#d5dbff"><rect x="114" y="68" width="106" height="7" rx="3.5"/><rect x="114" y="84" width="106" height="7" rx="3.5"/><rect x="150" y="100" width="70" height="7" rx="3.5"/></g>
+            <rect x="112" y="124" width="92" height="38" rx="6" fill="#ffe3db" stroke="#c23a17" stroke-width="3" stroke-dasharray="8 6"/>
+            <path d="M196 146l0 36 9-8 7 15 8-4-7-14h12z" fill="#10184a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+          </svg>
+          <strong>מסמנים איפה לחתום</strong>
+          <span>נוגעים במסמך במקום שבו צריכה להיות החתימה.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
+            <path fill="#2a3ce6" d="M70 46h180a18 18 0 0 1 18 18v58a18 18 0 0 1-18 18H112l-30 26v-26H70a18 18 0 0 1-18-18V64a18 18 0 0 1 18-18z"/>
+            <g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"><path d="M152 104l-10 10a17 17 0 0 1-24-24l16-16a17 17 0 0 1 24 0"/><path d="M168 82l10-10a17 17 0 0 1 24 24l-16 16a17 17 0 0 1-24 0" transform="translate(0 2)"/></g>
+          </svg>
+          <strong>שולחים קישור אחד</strong>
+          <span>בוואטסאפ, במייל או בכל דרך אחרת, למי שצריך לחתום.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
+            <rect x="92" y="22" width="150" height="190" rx="10" fill="#fff"/>
+            <rect x="150" y="44" width="70" height="9" rx="4.5" fill="#10184a"/>
+            <g fill="#d5dbff"><rect x="114" y="68" width="106" height="7" rx="3.5"/><rect x="114" y="84" width="106" height="7" rx="3.5"/></g>
+            <path fill="none" stroke="#2a3ce6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M212 142c-3-26-23-32-26-12-2 18 16 20 18 2 1-22-21-22-29-4-5 13-13 15-13 3 0-11-9-9-11 2-2 9-10 9-10 0-2-6-10 2-16 6"/>
+            <rect x="114" y="154" width="106" height="2.5" rx="1" fill="#10184a"/>
+            <circle cx="236" cy="50" r="27" fill="#ff6b47"/><path d="M223 51l9 9 17-19" fill="none" stroke="#10184a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <strong>מקבלים מסמך חתום</strong>
+          <span>החתימה נעשית באצבע, בעכבר או בהקלדת השם, והמסמך החתום מופיע אצלך.</span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="care" aria-labelledby="careTitle">
+      <div class="care-in">
+        <h3 id="careTitle">מה קורה למסמך בדרך</h3>
+        <ul role="list">
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="13" y="5" width="22" height="38" rx="4"/><path d="M21 37h6"/><path d="M19 21h10v8H19zM21 21v-3a3 3 0 0 1 6 0v3"/></svg>
+            <strong>אצלך במכשיר</strong>
+            <span>המסמך מוצפן כאן, לפני שהוא נשלח.</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="7" y="8" width="34" height="13" rx="3"/><rect x="7" y="27" width="34" height="13" rx="3"/><path d="M14 14.5h.01M14 33.5h.01M22 14.5h12M22 33.5h12"/></svg>
+            <strong>בשרת</strong>
+            <span>נשמר רק קובץ מוצפן, שהשרת לא יכול לקרוא.</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M9 13h30M19 13V8h10v5M13 13l2 28h18l2-28M21 21v12M27 21v12"/></svg>
+            <strong>אחרי החתימה</strong>
+            <span>העותק שממתין לחתימה נמחק כשחותמים, והעותק החתום נמחק אחרי שמורידים אותו. מה שלא טופל נמחק מעצמו אחרי שבוע.</span>
+          </li>
+        </ul>
+        <p class="access-note">אפשר להשתמש באתר גם במקלדת בלבד ועם קורא מסך, ולשנות את התצוגה בכפתור הנגישות שבראש הדף. הפרטים ב<a href="/accessibility">הצהרת הנגישות</a>.</p>
+      </div>
+    </section>
   </div>
 
   <section id="work" aria-label="המסמך" hidden>
@@ -98,7 +192,18 @@
     <p id="sendText">שולחים את הקישור למי שצריך לחתום. אחרי החתימה המסמך החתום יופיע אצלך, ברשימה "מסמכים ששלחתי".</p>
     <label for="linkText" class="sr-only">הקישור לשליחה</label>
     <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
-    <p class="fine">הקישור בתוקף לשבוע. כל מי שמחזיק בו יכול לפתוח את המסמך ולחתום עליו.</p>
+    <p class="fine">הקישור בתוקף לשבוע. <span id="anyone">כל מי שמחזיק בו יכול לפתוח את המסמך ולחתום עליו.</span></p>
+    <button class="btn" id="passOpen" aria-expanded="false" aria-controls="passBox">הגנה בסיסמה</button>
+    <div id="passBox" hidden>
+      <label for="passNew">סיסמה לפתיחת המסמך (8 תווים לפחות)</label>
+      <div class="field-row">
+        <input class="field" id="passNew" type="text" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passHelp">
+        <button class="btn" id="passSet">הפעלה</button>
+      </div>
+      <p class="fine" id="passHelp">הפעלת הסיסמה מחליפה את הקישור. אם כבר שלחת אותו, צריך לשלוח את החדש. סיסמה טובה: שתי מילים ומספר, לא תאריך או מספר טלפון.</p>
+    </div>
+    <p id="passDone" class="pass-done" tabindex="-1" hidden>הקישור מוגן בסיסמה: <strong id="passShown" dir="auto"></strong><br>שולחים אותה בנפרד מהקישור, למשל בשיחת טלפון. היא לא נשמרת באתר, ואי אפשר לשחזר אותה.</p>
+    <p id="oldNote" class="warn" hidden>הקישור הקודם, בלי הסיסמה, עדיין פעיל. אפשר לבטל אותו ברשימה "מסמכים ששלחתי".</p>
     <p id="linkNote" class="warn" hidden>הקישור הזה מקומי. הוא יעבוד אצל אחרים רק אחרי שהאתר יעלה לאינטרנט.</p>
     <p id="keepNote" class="warn" hidden>הדפדפן הזה לא שומר נתונים, ולכן המסמך החתום לא יחזור לכאן. החותם יוכל לשמור עותק ולשלוח לך אותו.</p>
     <div class="actions">
@@ -109,12 +214,30 @@
   </div>
 </div>
 
-<div id="busy" hidden></div>
+<div class="sheet" id="passSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="passTitle" aria-describedby="passText" tabindex="-1">
+    <h2 id="passTitle">המסמך מוגן בסיסמה</h2>
+    <p id="passText">מזינים את הסיסמה שקיבלת מהשולח.</p>
+    <label for="passIn">סיסמה</label>
+    <div class="field-row">
+      <input class="field" id="passIn" type="password" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passError">
+      <button class="btn" id="passShow" aria-pressed="false">הצגה</button>
+    </div>
+    <p id="passError" class="pass-error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn primary" id="passGo">פתיחת המסמך</button>
+      <button class="btn" id="passCancel">ביטול</button>
+    </div>
+    <p class="pass-lang"><a id="passLang" href="/en/" lang="en" hreflang="en">English</a></p>
+  </div>
+</div>
+
+<div id="busy" role="region" aria-label="המתנה" hidden></div>
 <div id="toast" role="region" aria-label="הודעה" hidden></div>
 <div id="live" class="sr-only" role="status" aria-live="polite"></div>
 
-<script src="vendor/pdfjs/pdf.min.js"></script>
-<script src="vendor/pdf-lib/pdf-lib.min.js"></script>
-<script src="app.js"></script>
+<script src="/vendor/pdfjs/pdf.min.js"></script>
+<script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="/app.js"></script>
 </body>
 </html>

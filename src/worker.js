@@ -9,6 +9,10 @@
    Each carries the hashes of two access tokens: the signer's (derived from the link) and the
    owner's (kept on the sender's device). Knowing an id alone does nothing.
 
+   A document with a password also carries the hash of a link token. There the signer's token is
+   derived from the link and the password together, so the link alone only gets the answer
+   "a password is needed", never the encrypted file, and attempts are limited per document.
+
    Only POST and DELETE change anything, so link previews and scanners, which send GET, cannot
    use up or remove a document. */
 
@@ -56,17 +60,30 @@ async function peek(env, key) {
   return value && metadata ? metadata : null;
 }
 
-// Which roles a token has for a document: {entry, signer, owner}, looking at the signed copy first
-// so a signed document is never offered for signing again.
-async function access(env, id, token) {
+// Which roles a request has for a document: {kind, meta, signer, owner}, looking at the signed copy
+// first so a signed document is never offered for signing again. For a document with a password,
+// a request that holds the link but not the password gets `refused`: 'password', 'wrong' or 'slow_down'.
+async function access(request, env, id) {
+  const token = bearer(request);
   if (!token) return null;
   const h = await hash(token);
   for (const kind of ['s', 'd']) {
     const meta = await peek(env, kind + ':' + id);
-    if (meta && (meta.s === h || meta.o === h)) return { kind, meta, signer: meta.s === h, owner: meta.o === h };
+    if (!meta) continue;
+    if (meta.o === h) return { kind, meta, owner: true };
+    if (meta.l) {
+      if (meta.l === h) return { kind, meta, refused: 'password' };
+      const link = request.headers.get('X-Link-Token') || '';
+      if (!TOKEN_RE.test(link) || await hash(link) !== meta.l) return null;
+      // Counted before the answer is known, so a right guess past the limit is refused too.
+      if (env.GUESSES && !(await env.GUESSES.limit({ key: id })).success) return { kind, meta, refused: 'slow_down' };
+      return meta.s === h ? { kind, meta, signer: true } : { kind, meta, refused: 'wrong' };
+    }
+    if (meta.s === h) return { kind, meta, signer: true };
   }
   return null;
 }
+const refusal = who => json({ state: who.refused }, who.refused === 'slow_down' ? 429 : 403);
 
 // Upload size is checked from the declared length; the body then streams straight into storage.
 function bodyProblem(request) {
@@ -86,50 +103,54 @@ async function tooMany(request, env) {
 async function createDoc(request, env) {
   const signer = request.headers.get('X-Signer-Token') || '', owner = request.headers.get('X-Owner-Token') || '';
   if (!TOKEN_RE.test(signer) || !TOKEN_RE.test(owner) || signer === owner) return json({ error: 'bad_token' }, 400);
+  const link = request.headers.get('X-Link-Token');      // only for a document with a password
+  if (link !== null && (!TOKEN_RE.test(link) || link === signer || link === owner)) return json({ error: 'bad_token' }, 400);
   const problem = bodyProblem(request);
   if (problem) return problem;
   if (await tooMany(request, env)) return json({ error: 'slow_down' }, 429);
   const id = newId();
   await env.DOCS.put('d:' + id, request.body, {
     expirationTtl: TTL_SECONDS,
-    metadata: { s: await hash(signer), o: await hash(owner), at: Date.now() },
+    metadata: { s: await hash(signer), o: await hash(owner), at: Date.now(), ...(link && { l: await hash(link) }) },
   });
   return json({ id, expires: Date.now() + TTL_SECONDS * 1000 }, 201);
 }
 
 // The document itself, for whoever holds the link (or the sender).
 async function readDoc(request, env, id) {
-  const who = await access(env, id, bearer(request));
+  const who = await access(request, env, id);
   if (!who) return notFound();
   if (who.kind === 's') return json({ state: 'signed' }, 410);
+  if (who.refused) return refusal(who);
   const value = await env.DOCS.get('d:' + id, { type: 'stream' });
   return value ? blob(value) : notFound();
 }
 
 // The signer hands in the signed copy; the unsigned one is removed.
 async function submitSigned(request, env, id) {
-  const who = await access(env, id, bearer(request));
-  if (!who || !who.signer) return notFound();
+  const who = await access(request, env, id);
+  if (!who || who.owner) return notFound();
   if (who.kind === 's') return json({ state: 'signed' }, 410);
+  if (who.refused) return refusal(who);
   const problem = bodyProblem(request);
   if (problem) return problem;
   if (await tooMany(request, env)) return json({ error: 'slow_down' }, 429);
   await env.DOCS.put('s:' + id, request.body, {
     expirationTtl: TTL_SECONDS,
-    metadata: { s: who.meta.s, o: who.meta.o, at: Date.now() },
+    metadata: { ...who.meta, at: Date.now() },
   });
   await env.DOCS.delete('d:' + id);
   return json({ state: 'signed' });
 }
 
 async function status(request, env, id) {
-  const who = await access(env, id, bearer(request));
+  const who = await access(request, env, id);
   if (!who || !who.owner) return json({ state: 'gone' });
   return json({ state: who.kind === 's' ? 'signed' : 'pending' });
 }
 
 async function readSigned(request, env, id) {
-  const who = await access(env, id, bearer(request));
+  const who = await access(request, env, id);
   if (!who || !who.owner || who.kind !== 's') return notFound();
   const value = await env.DOCS.get('s:' + id, { type: 'stream' });
   return value ? blob(value) : notFound();
@@ -137,7 +158,7 @@ async function readSigned(request, env, id) {
 
 // The sender removes everything kept for a document: after collecting it, or to cancel it.
 async function removeDoc(request, env, id) {
-  const who = await access(env, id, bearer(request));
+  const who = await access(request, env, id);
   if (!who || !who.owner) return notFound();
   await Promise.all([env.DOCS.delete('d:' + id), env.DOCS.delete('s:' + id)]);
   return json({ state: 'gone' });

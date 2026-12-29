@@ -4,13 +4,14 @@
 (function () {
   const KEY = 'sign.a11y.v1';
   const root = document.documentElement;
-  const SIZES = ['רגיל', 'גדול', 'גדול מאוד'];
+  const EN = root.lang === 'en', t = (he, en) => (EN ? en : he);   // each text sits beside its translation
+  const SIZES = [t('רגיל', 'Normal'), t('גדול', 'Large'), t('גדול מאוד', 'Very large')];
   const OPTIONS = [
-    { id: 'contrast', text: 'ניגודיות גבוהה (רקע כהה)' },
-    { id: 'gray', text: 'גווני אפור' },
-    { id: 'links', text: 'הדגשת קישורים' },
-    { id: 'space', text: 'ריווח טקסט' },
-    { id: 'keep', text: 'הודעות נשארות עד שסוגרים אותן' },
+    { id: 'contrast', text: t('ניגודיות גבוהה (רקע כהה)', 'High contrast (dark background)') },
+    { id: 'gray', text: t('גווני אפור', 'Shades of grey') },
+    { id: 'links', text: t('הדגשת קישורים', 'Highlight links') },
+    { id: 'space', text: t('ריווח טקסט', 'Text spacing') },
+    { id: 'keep', text: t('הודעות נשארות עד שסוגרים אותן', 'Keep messages until closed') },
   ];
 
   function clean(raw) {
@@ -71,25 +72,25 @@
     const wrap = el('div', 'a11y');
     const btn = el('button', 'btn small a11y-btn');
     btn.type = 'button'; btn.id = 'a11yBtn';
-    btn.setAttribute('aria-label', 'תפריט נגישות');
+    btn.setAttribute('aria-label', t('תפריט נגישות', 'Accessibility menu'));
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-controls', 'a11yPanel');
-    btn.append(icon(), el('span', 'txt', 'נגישות'));
+    btn.append(icon(), el('span', 'txt', t('נגישות', 'Accessibility')));
 
     const panel = el('div', 'a11y-panel');
     panel.id = 'a11yPanel'; panel.hidden = true;
     panel.setAttribute('role', 'group');
     panel.setAttribute('aria-labelledby', 'a11yTitle');
-    const title = el('p', 'a11y-title', 'הגדרות נגישות'); title.id = 'a11yTitle';
+    const title = el('p', 'a11y-title', t('הגדרות נגישות', 'Accessibility settings')); title.id = 'a11yTitle';
 
-    const sizeLabel = el('p', 'a11y-label', 'גודל טקסט'); sizeLabel.id = 'a11ySizeLabel';
+    const sizeLabel = el('p', 'a11y-label', t('גודל טקסט', 'Text size')); sizeLabel.id = 'a11ySizeLabel';
     const sizes = el('div', 'a11y-sizes');
     sizes.setAttribute('role', 'group');
     sizes.setAttribute('aria-labelledby', 'a11ySizeLabel');
     const sizeButtons = SIZES.map((text, i) => {
       const b = el('button', 'btn small', text);
       b.type = 'button';
-      b.addEventListener('click', () => { prefs.size = i; changed('גודל הטקסט: ' + text + '.'); });
+      b.addEventListener('click', () => { prefs.size = i; changed(t('גודל הטקסט: ', 'Text size: ') + text + '.'); });
       sizes.append(b);
       return b;
     });
@@ -101,12 +102,12 @@
       return b;
     });
 
-    const reset = el('button', 'btn small', 'איפוס ההגדרות');
+    const reset = el('button', 'btn small', t('איפוס ההגדרות', 'Reset settings'));
     reset.type = 'button';
-    reset.addEventListener('click', () => { prefs = clean(null); changed('הגדרות הנגישות אופסו.'); });
-    const statement = el('a', '', 'הצהרת נגישות');
-    statement.href = '/accessibility';
-    const shut = el('button', 'btn small', 'סגירת התפריט');
+    reset.addEventListener('click', () => { prefs = clean(null); changed(t('הגדרות הנגישות אופסו.', 'Accessibility settings were reset.')); });
+    const statement = el('a', '', t('הצהרת נגישות', 'Accessibility statement'));
+    statement.href = EN ? '/en/accessibility' : '/accessibility';
+    const shut = el('button', 'btn small', t('סגירת התפריט', 'Close menu'));
     shut.type = 'button';
     shut.addEventListener('click', () => close(true));
     const status = el('p', 'sr-only');
@@ -137,7 +138,7 @@
       const work = document.getElementById('work');
       if (work && !work.hidden) {
         statement.target = '_blank'; statement.rel = 'noopener';
-        statement.setAttribute('aria-label', statement.textContent + ' (נפתח בלשונית חדשה)');
+        statement.setAttribute('aria-label', statement.textContent + t(' (נפתח בלשונית חדשה)', ' (opens in a new tab)'));
       } else {
         statement.removeAttribute('target'); statement.removeAttribute('rel'); statement.removeAttribute('aria-label');
       }
