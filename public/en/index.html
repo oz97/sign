@@ -2,13 +2,18 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-<!-- The page may load code only from its own folder and may not send data anywhere else. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<!-- The page may load code only from its own folder and may not send data anywhere else.
+     The one frame it may open counts visits, if the visitor agrees, and cannot see this page (stats.js). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self'; frame-src https://stats.easysignlink.com; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Get a document signed with one link</title>
-<meta name="description" content="Send a PDF for signing with one link. The document is encrypted in your browser, and the server only keeps an encrypted file that is deleted after signing and downloading.">
+<meta name="description" content="Send a document for signing with one link, from a PDF or a photo of the page. The document is encrypted in your browser, and the server only keeps an encrypted file that is deleted after signing and downloading.">
 <meta name="theme-color" content="#2a3ce6">
+<link rel="canonical" href="https://easysignlink.com/en/">
+<link rel="alternate" hreflang="he" href="https://easysignlink.com/">
+<link rel="alternate" hreflang="en" href="https://easysignlink.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://easysignlink.com/en/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -28,7 +33,6 @@
   </div>
   <div class="hint-row">
     <p id="hint" tabindex="-1" hidden></p>
-    <button class="btn small" id="addSpot" hidden>Add signature spot</button>
   </div>
 </header>
 
@@ -39,10 +43,13 @@
         <div class="hero-copy">
           <p id="notice" class="notice" role="alert" tabindex="-1" hidden></p>
           <h2 id="homeTitle" tabindex="-1">Get a document signed with one link</h2>
-          <p class="lead">Choose a PDF, mark where to sign and send a link. The person who gets it sees the document and signs, and the signed copy comes back here.</p>
-          <input type="file" id="file" accept="application/pdf,.pdf" hidden>
-          <button class="btn cta" id="pick">Choose a PDF</button>
-          <p class="trust">No sign-up and no charge. Files up to 10 MB.</p>
+          <p class="lead">Choose a PDF or photograph the page, mark where to sign and send a link. The person who gets it sees the document and signs, and the signed copy comes back here.</p>
+          <input type="file" id="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" multiple hidden>
+          <div class="starts">
+            <button class="btn cta" id="pick">Choose a document or photos</button>
+            <button class="btn shoot" id="shootFirst" hidden>Take a photo of it</button>
+          </div>
+          <p class="trust">No sign-up and no charge. A PDF up to 10 MB, or up to 20 photos.</p>
         </div>
         <svg class="hero-art" viewBox="0 0 600 540" aria-hidden="true" focusable="false">
           <defs>
@@ -83,6 +90,7 @@
       </div>
       <ul id="sentList"></ul>
       <p class="fine">This list is kept only in this browser. You collect the signed document here, on the device that created the link.</p>
+      <p class="fine" id="moved" hidden>The site has moved to <a href="https://easysignlink.com/en/">easysignlink.com</a>. The documents in this list stay here. Send new documents from there.</p>
     </section>
 
     <section class="steps" aria-labelledby="stepsTitle">
@@ -97,7 +105,7 @@
             <path d="M196 146l0 36 9-8 7 15 8-4-7-14h12z" fill="#10184a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
           </svg>
           <strong>Mark where to sign</strong>
-          <span>Tap the document where the signature should go.</span>
+          <span>Tap the document where the signature should go. You can also add a date, a name, an ID number, text and tick boxes.</span>
         </li>
         <li>
           <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
@@ -105,7 +113,7 @@
             <g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"><path d="M152 104l-10 10a17 17 0 0 1-24-24l16-16a17 17 0 0 1 24 0"/><path d="M168 82l10-10a17 17 0 0 1 24 24l-16 16a17 17 0 0 1-24 0" transform="translate(0 2)"/></g>
           </svg>
           <strong>Send one link</strong>
-          <span>By WhatsApp, email or any other way, to the person who needs to sign.</span>
+          <span>By WhatsApp, email or any other way. When several people sign, each has their own link.</span>
         </li>
         <li>
           <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
@@ -139,7 +147,12 @@
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M9 13h30M19 13V8h10v5M13 13l2 28h18l2-28M21 21v12M27 21v12"/></svg>
             <strong>After signing</strong>
-            <span>The copy waiting to be signed is deleted on signing, and the signed copy is deleted after it is downloaded. Anything left is deleted by itself after a week.</span>
+            <span>The copy waiting to be signed is deleted after signing, and the signed copy is deleted after it is downloaded. Anything left is deleted by itself, after two weeks at most.</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5l15 6v12c0 10-6 16-15 20-9-4-15-10-15-20V11z"/><path d="M17 24l5 5 9-10"/></svg>
+            <strong>A certificate</strong>
+            <span>The signed document ends with a certificate that says when it was signed, and you can <a href="/en/verify">check</a> that it has not changed since.</span>
           </li>
         </ul>
         <p class="access-note">You can use the site with a keyboard alone and with a screen reader, and change how it looks with the accessibility button at the top of the page. Details are in the <a href="/en/accessibility">accessibility statement</a>.</p>
@@ -147,15 +160,50 @@
     </section>
   </div>
 
+  <section id="scan" aria-label="Photographed pages" hidden>
+    <input type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    <input type="file" id="camera" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+    <div class="scan-top">
+      <div>
+        <label for="scanName">Document name</label>
+        <input class="field" id="scanName" type="text" maxlength="80" dir="auto" autocomplete="off">
+      </div>
+      <div>
+        <p id="lookTitle">How the pages look</p>
+        <div class="modes" id="looks" role="group" aria-labelledby="lookTitle">
+          <button class="btn small" data-look="color" aria-pressed="true">Clean colour</button>
+          <button class="btn small" data-look="grey" aria-pressed="false">Black and white</button>
+          <button class="btn small" data-look="photo" aria-pressed="false">As photographed</button>
+        </div>
+      </div>
+    </div>
+    <ol id="shots" role="list"></ol>
+  </section>
+
   <section id="work" aria-label="Document" hidden>
     <div id="pages" dir="ltr"></div>
   </section>
 </main>
 
-<div id="bar" role="region" aria-label="Actions" hidden></div>
+<div id="dock" hidden>
+  <div id="who" role="region" aria-label="Signers" hidden></div>
+  <div id="fields" role="region" aria-labelledby="fieldsTitle" hidden>
+    <p id="fieldsTitle">Add to the document</p>
+    <div id="tools">
+      <button class="btn tool" data-k="sign"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 16c4-9 7-9 6-3s3 4 5 0 3 2 7 1M3 20h18"/></svg><span>Signature</span></button>
+      <button class="btn tool" data-k="date"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span>Date</span></button>
+      <button class="btn tool" data-k="name"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5"/></svg><span>Name</span></button>
+      <button class="btn tool" data-k="id"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18v14H3zM7 15h4M9 11a1.500 1.500 0 1 0 0-.01M14 10h4M14 14h4"/></svg><span>ID</span></button>
+      <button class="btn tool" data-k="text"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M12 6v13"/></svg><span>Text</span></button>
+      <button class="btn tool" data-k="check"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4zM8 12l3 3 5-7"/></svg><span>Tick box</span></button>
+    </div>
+  </div>
+  <div id="bar" role="region" aria-label="Actions" hidden></div>
+</div>
 
 <footer class="site" id="siteFooter">
   <nav class="legal" aria-label="About this site">
+    <a href="/en/verify">Check a signed document</a>
     <a href="/en/privacy">Privacy policy</a>
     <a href="/en/terms">Terms of use</a>
     <a href="/en/accessibility">Accessibility statement</a>
@@ -186,13 +234,80 @@
   </div>
 </div>
 
+<div class="sheet" id="cornerSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="cornerTitle" aria-describedby="cornerText" tabindex="-1">
+    <h2 id="cornerTitle">Page corners</h2>
+    <p id="cornerText">Drag each circle to a corner of the page, or tap the photo where the corner is.</p>
+    <div id="cornerBox" dir="ltr">
+      <canvas id="cornerPhoto" aria-hidden="true"></canvas>
+      <svg id="cornerLines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polygon class="under"/><polygon class="over"/></svg>
+      <button class="corner" data-c="0" aria-label="Top left corner" aria-describedby="cornerKeys"></button>
+      <button class="corner" data-c="1" aria-label="Top right corner" aria-describedby="cornerKeys"></button>
+      <button class="corner" data-c="2" aria-label="Bottom right corner" aria-describedby="cornerKeys"></button>
+      <button class="corner" data-c="3" aria-label="Bottom left corner" aria-describedby="cornerKeys"></button>
+      <canvas id="cornerZoom" width="240" height="240" aria-hidden="true" hidden></canvas>
+    </div>
+    <p id="cornerKeys" class="sr-only">The arrow keys move the corner. With Shift it moves further.</p>
+    <p id="cornerError" class="pass-error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn primary" id="cornerOk">OK</button>
+      <button class="btn" id="cornerFind">Find again</button>
+      <button class="btn" id="cornerAll">Whole photo</button>
+      <button class="btn" id="cornerCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="addSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="addTitle" tabindex="-1">
+    <h2 id="addTitle"></h2>
+    <div id="addName">
+      <label for="fieldLabel" id="fieldLabelText"></label>
+      <input class="field" id="fieldLabel" type="text" maxlength="80" dir="auto" autocomplete="off" aria-describedby="fieldError">
+      <p id="fieldError" class="pass-error" hidden></p>
+      <div class="fill-row tick"><input type="checkbox" id="fieldMust"><label for="fieldMust" id="fieldMustText"></label></div>
+      <div class="actions">
+        <button class="btn primary" id="fieldSave">Confirm</button>
+        <button class="btn" id="fieldCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="whoSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="whoTitle" aria-describedby="whoText" tabindex="-1">
+    <h2 id="whoTitle">Who needs to sign?</h2>
+    <p id="whoText">Each person gets their own link and signs only in their own places. The names appear in the document for everyone who signs.</p>
+    <div id="whoList"></div>
+    <p id="whoError" class="pass-error" hidden></p>
+    <button class="btn" id="whoAdd">Add a name</button>
+    <div class="actions">
+      <button class="btn primary" id="whoSave">Confirm</button>
+      <button class="btn" id="whoCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="fillSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="fillTitle" aria-describedby="fillText" tabindex="-1">
+    <h2 id="fillTitle">Details to fill in</h2>
+    <p id="fillText">They go into the places marked in the document.</p>
+    <div id="fillList"></div>
+    <div class="actions">
+      <button class="btn primary" id="fillOk">Continue to sign</button>
+      <button class="btn" id="fillCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet" id="sendSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sendTitle" aria-describedby="sendText" tabindex="-1">
     <h2 id="sendTitle">Your link is ready</h2>
     <p id="sendText">Send the link to the person who needs to sign. Once they have signed, the document appears here under “Documents I sent”.</p>
     <label for="linkText" class="sr-only">Link to send</label>
     <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
-    <p class="fine">The link works for one week. <span id="anyone">Anyone who has it can open the document and sign it.</span></p>
+    <ul id="linkList" role="list" hidden></ul>
+    <p class="fine"><span id="forOne">The link works for one week. </span><span id="forMany" hidden>Each link works for one week and is for one person. </span><span id="anyone">Anyone who has it can open the document and sign it.</span></p>
     <button class="btn" id="passOpen" aria-expanded="false" aria-controls="passBox">Protect with a password</button>
     <div id="passBox" hidden>
       <label for="passNew">Password for opening the document (at least 8 characters)</label>
@@ -238,6 +353,8 @@
 
 <script src="/vendor/pdfjs/pdf.min.js"></script>
 <script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="/seal.js"></script>
 <script src="/app.js"></script>
+<script src="/stats.js"></script>
 </body>
 </html>

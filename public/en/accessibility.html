@@ -2,12 +2,16 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-<!-- A page of text: the only code it runs is the site's accessibility menu, and it sends nothing anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<!-- A page of text: the only code it runs is the site's accessibility menu and the question about cookies. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; frame-src https://stats.easysignlink.com; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accessibility statement · Sign a document</title>
 <meta name="theme-color" content="#2a3ce6">
+<link rel="canonical" href="https://easysignlink.com/en/accessibility">
+<link rel="alternate" hreflang="he" href="https://easysignlink.com/accessibility">
+<link rel="alternate" hreflang="en" href="https://easysignlink.com/en/accessibility">
+<link rel="alternate" hreflang="x-default" href="https://easysignlink.com/en/accessibility">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -27,7 +31,7 @@
 <main id="main" class="doc" tabindex="-1">
 <div class="doc-head">
 <h1>Accessibility statement</h1>
-<p class="updated">Last updated: 29 December 2026</p>
+<p class="updated">Last updated: 31 December 2026</p>
 </div>
 <p>It matters to us that everyone can send a document for signing and sign one, including people who use only a keyboard, a screen reader, magnification or other assistive technology. The site is run by Haltyx.</p>
 
@@ -37,15 +41,19 @@
 
 <h2>What was done on the site</h2>
 <ul>
-  <li>Everything can be done with a keyboard alone: choosing a document, adding a signature spot, moving and resizing it, creating a link, signing and downloading the signed document.</li>
+  <li>Everything can be done with a keyboard alone: choosing a document, adding signature spots and fields, moving and resizing them, creating a link, filling in details, signing and downloading the signed document.</li>
   <li>You can sign without drawing: in the signing window, choose “Type” and write your name.</li>
   <li>The text of each page of the document is also given to screen readers, with a heading for each page, so the document can be read before it is signed.</li>
+  <li>Details are filled in on an ordinary form with a label for each field, not on top of the document. When something is missing, the site writes and reads out what it is and moves focus there.</li>
+  <li>When several people sign, each person’s name is written on their places and read out with them, not only shown by colour.</li>
+  <li>When a document is made from photos, the corners of the page can be marked by dragging, by tapping where the corner is, or with the arrow keys, and the position of each corner is read out. If the edges of a page were not found, the site says so next to the page.</li>
+  <li>On the “Check a signed document” page the result is given in words, not only by colour or symbol, and focus moves to it so that it is read out.</li>
   <li>Changes on the screen (messages, the state of a document, the end of an action) are announced to screen readers.</li>
   <li>Dialogs receive focus when they open, close with the Escape key, and return focus to where they were opened from.</li>
   <li>Every page starts with a “Skip to content” link and has ordered headings and marked navigation areas.</li>
   <li>The site is available in Hebrew and in English. The language button is at the top of every page, and a person who received a signing link can also change the language before signing.</li>
   <li>The colour contrast of text and controls meets level AA, and keyboard focus is shown with a clear outline.</li>
-  <li>Buttons and touch areas are at least 44 pixels in size.</li>
+  <li>Buttons and touch areas are at least 44 pixels in size. Fields marked on the document itself, and the names on them, can be smaller. The same actions can be done with the keyboard, and for the signer also from the form.</li>
   <li>The site is adapted to phones, works at browser zoom of up to 400% without sideways scrolling, and has no flashing content.</li>
   <li>In the drawing on the home page the signature is written once, for about two seconds, and a turning mark appears while you wait. If your device is set to reduce motion, they are shown without movement.</li>
 </ul>
@@ -65,7 +73,8 @@
 <h2>Keyboard shortcuts</h2>
 <ul>
   <li>Tab and Shift+Tab: move between controls.</li>
-  <li>When a signature spot has focus: the arrow keys move it, Shift with the arrow keys resizes it, Delete removes it.</li>
+  <li>When a signature spot or a field has focus: the arrow keys move it, Shift with the arrow keys resizes it, Delete removes it. On a text field or a tick box, Enter changes its label.</li>
+  <li>When a corner of a photographed page has focus: the arrow keys move it, and with Shift it moves further.</li>
   <li>Enter on a signature spot or on the “Sign” button: opens the signing window.</li>
   <li>Escape: closes a window.</li>
 </ul>
@@ -82,10 +91,11 @@
 
 <h2>Known limitations</h2>
 <ul>
-  <li><strong>Scanned documents.</strong> A document that is an image or a scan has no text, so a screen reader cannot read it aloud. The site says so on every such page.</li>
+  <li><strong>Scanned documents.</strong> A document that is an image or a scan, or that was made on the site from photos, has no text, so a screen reader cannot read it aloud. The site says so on every such page.</li>
   <li><strong>Document structure.</strong> The text of the document is read line by line. Headings, tables and lists in the original are not marked as such. In lines that mix Hebrew and English the word order may be wrong.</li>
   <li><strong>Placing the signature spot.</strong> A person who cannot see the document can add a signature spot and move it with the keyboard, and the site reads out its position as a percentage of the page, but there is no way to confirm without sight that it is exactly on the signature line.</li>
-  <li><strong>The signed document.</strong> The resulting file is no more accessible than the original, and the signature is placed in it as an image.</li>
+  <li><strong>Photographing a document.</strong> Checking that the whole page is in the photo, straight and readable, takes sight. The site only says when the edges of the page were not found.</li>
+  <li><strong>The signed document.</strong> The resulting file is no more accessible than the original, and the signature and the details filled in are placed in it as images. The signature certificate on the last page is also an image. When the sender opens the document on the site, the details and the certificate are also read out as text, but in other programs a screen reader will not read them.</li>
   <li><strong>Short messages.</strong> Messages at the top of the screen disappear after six seconds. If you need more time, choose “Keep messages until closed” in the accessibility menu.</li>
   <li><strong>The menu and the document.</strong> The menu’s text size enlarges the site’s text, not the document itself. To enlarge the document, use your browser’s zoom. In high contrast the document and the signing area keep their own colours. Shades of grey change only the display, and the signed file keeps its original colours.</li>
 </ul>
@@ -98,11 +108,13 @@
 <footer class="site">
   <nav class="legal" aria-label="About this site">
     <a href="/en/">Home page</a>
+    <a href="/en/verify">Check a signed document</a>
     <a href="/en/privacy">Privacy policy</a>
     <a href="/en/terms">Terms of use</a>
     <a href="/en/accessibility" aria-current="page">Accessibility statement</a>
   </nav>
 </footer>
 
+<script src="/stats.js"></script>
 </body>
 </html>

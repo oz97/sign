@@ -4,18 +4,35 @@
   "compatibility_date": "2026-06-01",
   // No request logs are kept.
   "observability": { "enabled": false },
-  // The page is plain files in ./public; only /api/* runs the server code.
+  // The site's address. The first address (workers.dev) stays on: links and lists made there need it.
+  // www only sends visitors on to it. stats serves the frame that counts visits, and nothing else.
+  "routes": [
+    { "pattern": "easysignlink.com", "custom_domain": true },
+    { "pattern": "stats.easysignlink.com", "custom_domain": true },
+    { "pattern": "www.easysignlink.com/*", "zone_name": "easysignlink.com" }
+  ],
+  "workers_dev": true,
+  "dev": { "host": "localhost" },
+  // The site is plain files in ./public. The server code runs for /api/* and before each page
+  // (secure address, language, old address), not for the scripts, styles and fonts.
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/*", "!/vendor/*", "!/fonts/*", "!/style.css", "!/app.js", "!/scan.js", "!/seal.js", "!/verify.js", "!/a11y.js", "!/stats.js", "!/numbers.js", "!/numbers.css", "!/favicon.svg"]
   },
+  // The key that signs the seal of a signed document is the secret SEAL_KEY ({"k": name, "jwk": key},
+  // ECDSA P-256). Its public part is in public/seal.js. A test key goes in .dev.vars.
   // Encrypted documents, kept for a week at most. No id: Wrangler creates the store on first deploy.
   "kv_namespaces": [{ "binding": "DOCS" }],
+  // Anonymous counters (src/counters.js), apart from the documents. The key to the private page that
+  // shows them is the secret NUMBERS_KEY: 32 random bytes, base64url.
+  "d1_databases": [{ "binding": "COUNTS" }],
   // At most 20 uploads a minute from one address.
   "ratelimits": [
     { "name": "UPLOADS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
     // At most 10 password attempts a minute on one document.
-    { "name": "GUESSES", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+    { "name": "GUESSES", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+    // At most 60 things counted a minute from one address.
+    { "name": "VISITS", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } }
   ]
 }

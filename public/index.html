@@ -2,13 +2,18 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<!-- The page may load code only from its own folder and may not send data anywhere else. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<!-- The page may load code only from its own folder and may not send data anywhere else.
+     The one frame it may open counts visits, if the visitor agrees, and cannot see this page (stats.js). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self'; frame-src https://stats.easysignlink.com; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>חתימה על מסמך בקישור אחד</title>
-<meta name="description" content="שולחים מסמך PDF לחתימה בקישור אחד. המסמך מוצפן בדפדפן, והשרת שומר רק קובץ מוצפן שנמחק אחרי החתימה וההורדה.">
+<meta name="description" content="שולחים מסמך לחתימה בקישור אחד, מקובץ PDF או מצילום של הדף. המסמך מוצפן בדפדפן, והשרת שומר רק קובץ מוצפן שנמחק אחרי החתימה וההורדה.">
 <meta name="theme-color" content="#2a3ce6">
+<link rel="canonical" href="https://easysignlink.com/">
+<link rel="alternate" hreflang="he" href="https://easysignlink.com/">
+<link rel="alternate" hreflang="en" href="https://easysignlink.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://easysignlink.com/en/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -28,7 +33,6 @@
   </div>
   <div class="hint-row">
     <p id="hint" tabindex="-1" hidden></p>
-    <button class="btn small" id="addSpot" hidden>הוספת מקום חתימה</button>
   </div>
 </header>
 
@@ -39,10 +43,13 @@
         <div class="hero-copy">
           <p id="notice" class="notice" role="alert" tabindex="-1" hidden></p>
           <h2 id="homeTitle" tabindex="-1">שולחים מסמך לחתימה בקישור אחד</h2>
-          <p class="lead">בוחרים קובץ PDF, מסמנים איפה צריך לחתום ושולחים קישור. מי שמקבל אותו רואה את המסמך, חותם, והמסמך החתום חוזר לכאן.</p>
-          <input type="file" id="file" accept="application/pdf,.pdf" hidden>
-          <button class="btn cta" id="pick">בחירת מסמך PDF</button>
-          <p class="trust">בלי הרשמה ובלי תשלום. קובץ עד 10MB.</p>
+          <p class="lead">בוחרים קובץ PDF או מצלמים את הדף, מסמנים איפה צריך לחתום ושולחים קישור. מי שמקבל אותו רואה את המסמך, חותם, והמסמך החתום חוזר לכאן.</p>
+          <input type="file" id="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" multiple hidden>
+          <div class="starts">
+            <button class="btn cta" id="pick">בחירת מסמך או תמונות</button>
+            <button class="btn shoot" id="shootFirst" hidden>צילום המסמך במצלמה</button>
+          </div>
+          <p class="trust">בלי הרשמה ובלי תשלום. PDF עד 10MB, או עד 20 תמונות.</p>
         </div>
         <svg class="hero-art" viewBox="0 0 600 540" aria-hidden="true" focusable="false">
           <defs>
@@ -83,6 +90,7 @@
       </div>
       <ul id="sentList"></ul>
       <p class="fine">הרשימה שמורה רק בדפדפן הזה. את המסמך החתום מקבלים כאן, במכשיר שממנו נשלח הקישור.</p>
+      <p class="fine" id="moved" hidden>האתר עבר לכתובת <a href="https://easysignlink.com/" dir="ltr">easysignlink.com</a>. המסמכים שברשימה הזאת נשארים כאן, ומסמכים חדשים כדאי לשלוח משם.</p>
     </section>
 
     <section class="steps" aria-labelledby="stepsTitle">
@@ -97,7 +105,7 @@
             <path d="M196 146l0 36 9-8 7 15 8-4-7-14h12z" fill="#10184a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
           </svg>
           <strong>מסמנים איפה לחתום</strong>
-          <span>נוגעים במסמך במקום שבו צריכה להיות החתימה.</span>
+          <span>נוגעים במסמך במקום שבו צריכה להיות החתימה. אפשר להוסיף גם תאריך, שם, מספר זהות, טקסט וסימון V.</span>
         </li>
         <li>
           <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
@@ -105,7 +113,7 @@
             <g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"><path d="M152 104l-10 10a17 17 0 0 1-24-24l16-16a17 17 0 0 1 24 0"/><path d="M168 82l10-10a17 17 0 0 1 24 24l-16 16a17 17 0 0 1-24 0" transform="translate(0 2)"/></g>
           </svg>
           <strong>שולחים קישור אחד</strong>
-          <span>בוואטסאפ, במייל או בכל דרך אחרת, למי שצריך לחתום.</span>
+          <span>בוואטסאפ, במייל או בכל דרך אחרת. כשכמה אנשים חותמים, לכל אחד יש קישור משלו.</span>
         </li>
         <li>
           <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
@@ -139,7 +147,12 @@
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M9 13h30M19 13V8h10v5M13 13l2 28h18l2-28M21 21v12M27 21v12"/></svg>
             <strong>אחרי החתימה</strong>
-            <span>העותק שממתין לחתימה נמחק כשחותמים, והעותק החתום נמחק אחרי שמורידים אותו. מה שלא טופל נמחק מעצמו אחרי שבוע.</span>
+            <span>העותק שממתין לחתימה נמחק אחרי שחותמים, והעותק החתום נמחק אחרי שמורידים אותו. מה שלא טופל נמחק מעצמו, לכל היותר אחרי שבועיים.</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5l15 6v12c0 10-6 16-15 20-9-4-15-10-15-20V11z"/><path d="M17 24l5 5 9-10"/></svg>
+            <strong>אישור חתימה</strong>
+            <span>בסוף המסמך החתום מצורף אישור עם מועד החתימה, ואפשר <a href="/verify">לבדוק</a> שהמסמך לא השתנה מאז.</span>
           </li>
         </ul>
         <p class="access-note">אפשר להשתמש באתר גם במקלדת בלבד ועם קורא מסך, ולשנות את התצוגה בכפתור הנגישות שבראש הדף. הפרטים ב<a href="/accessibility">הצהרת הנגישות</a>.</p>
@@ -147,15 +160,50 @@
     </section>
   </div>
 
+  <section id="scan" aria-label="העמודים שצולמו" hidden>
+    <input type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    <input type="file" id="camera" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+    <div class="scan-top">
+      <div>
+        <label for="scanName">שם המסמך</label>
+        <input class="field" id="scanName" type="text" maxlength="80" dir="auto" autocomplete="off">
+      </div>
+      <div>
+        <p id="lookTitle">איך הדפים ייראו</p>
+        <div class="modes" id="looks" role="group" aria-labelledby="lookTitle">
+          <button class="btn small" data-look="color" aria-pressed="true">צבע נקי</button>
+          <button class="btn small" data-look="grey" aria-pressed="false">שחור־לבן</button>
+          <button class="btn small" data-look="photo" aria-pressed="false">כמו שצולם</button>
+        </div>
+      </div>
+    </div>
+    <ol id="shots" role="list"></ol>
+  </section>
+
   <section id="work" aria-label="המסמך" hidden>
     <div id="pages" dir="ltr"></div>
   </section>
 </main>
 
-<div id="bar" role="region" aria-label="פעולות" hidden></div>
+<div id="dock" hidden>
+  <div id="who" role="region" aria-label="חותמים" hidden></div>
+  <div id="fields" role="region" aria-labelledby="fieldsTitle" hidden>
+    <p id="fieldsTitle">הוספה למסמך</p>
+    <div id="tools">
+      <button class="btn tool" data-k="sign"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 16c4-9 7-9 6-3s3 4 5 0 3 2 7 1M3 20h18"/></svg><span>חתימה</span></button>
+      <button class="btn tool" data-k="date"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span>תאריך</span></button>
+      <button class="btn tool" data-k="name"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5"/></svg><span>שם</span></button>
+      <button class="btn tool" data-k="id"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18v14H3zM7 15h4M9 11a1.500 1.500 0 1 0 0-.01M14 10h4M14 14h4"/></svg><span>ת&quot;ז</span></button>
+      <button class="btn tool" data-k="text"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M12 6v13"/></svg><span>טקסט</span></button>
+      <button class="btn tool" data-k="check"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4zM8 12l3 3 5-7"/></svg><span>סימון V</span></button>
+    </div>
+  </div>
+  <div id="bar" role="region" aria-label="פעולות" hidden></div>
+</div>
 
 <footer class="site" id="siteFooter">
   <nav class="legal" aria-label="מידע על האתר">
+    <a href="/verify">בדיקת מסמך חתום</a>
     <a href="/privacy">מדיניות פרטיות</a>
     <a href="/terms">תנאי שימוש</a>
     <a href="/accessibility">הצהרת נגישות</a>
@@ -186,13 +234,80 @@
   </div>
 </div>
 
+<div class="sheet" id="cornerSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="cornerTitle" aria-describedby="cornerText" tabindex="-1">
+    <h2 id="cornerTitle">פינות הדף</h2>
+    <p id="cornerText">גוררים כל עיגול לפינה של הדף, או נוגעים בתמונה במקום שבו נמצאת הפינה.</p>
+    <div id="cornerBox" dir="ltr">
+      <canvas id="cornerPhoto" aria-hidden="true"></canvas>
+      <svg id="cornerLines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polygon class="under"/><polygon class="over"/></svg>
+      <button class="corner" data-c="0" aria-label="פינה שמאלית עליונה" aria-describedby="cornerKeys"></button>
+      <button class="corner" data-c="1" aria-label="פינה ימנית עליונה" aria-describedby="cornerKeys"></button>
+      <button class="corner" data-c="2" aria-label="פינה ימנית תחתונה" aria-describedby="cornerKeys"></button>
+      <button class="corner" data-c="3" aria-label="פינה שמאלית תחתונה" aria-describedby="cornerKeys"></button>
+      <canvas id="cornerZoom" width="240" height="240" aria-hidden="true" hidden></canvas>
+    </div>
+    <p id="cornerKeys" class="sr-only">מקשי החצים מזיזים את הפינה. יחד עם Shift היא זזה יותר.</p>
+    <p id="cornerError" class="pass-error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn primary" id="cornerOk">אישור</button>
+      <button class="btn" id="cornerFind">זיהוי מחדש</button>
+      <button class="btn" id="cornerAll">כל התמונה</button>
+      <button class="btn" id="cornerCancel">ביטול</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="addSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="addTitle" tabindex="-1">
+    <h2 id="addTitle"></h2>
+    <div id="addName">
+      <label for="fieldLabel" id="fieldLabelText"></label>
+      <input class="field" id="fieldLabel" type="text" maxlength="80" dir="auto" autocomplete="off" aria-describedby="fieldError">
+      <p id="fieldError" class="pass-error" hidden></p>
+      <div class="fill-row tick"><input type="checkbox" id="fieldMust"><label for="fieldMust" id="fieldMustText"></label></div>
+      <div class="actions">
+        <button class="btn primary" id="fieldSave">אישור</button>
+        <button class="btn" id="fieldCancel">ביטול</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="whoSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="whoTitle" aria-describedby="whoText" tabindex="-1">
+    <h2 id="whoTitle">מי צריך לחתום?</h2>
+    <p id="whoText">כל אחד יקבל קישור משלו ויחתום רק במקומות שלו. השמות יופיעו במסמך אצל כל החותמים.</p>
+    <div id="whoList"></div>
+    <p id="whoError" class="pass-error" hidden></p>
+    <button class="btn" id="whoAdd">הוספת שם</button>
+    <div class="actions">
+      <button class="btn primary" id="whoSave">אישור</button>
+      <button class="btn" id="whoCancel">ביטול</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="fillSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="fillTitle" aria-describedby="fillText" tabindex="-1">
+    <h2 id="fillTitle">פרטים למילוי</h2>
+    <p id="fillText">הפרטים ייכנסו למקומות שסומנו במסמך.</p>
+    <div id="fillList"></div>
+    <div class="actions">
+      <button class="btn primary" id="fillOk">המשך לחתימה</button>
+      <button class="btn" id="fillCancel">ביטול</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet" id="sendSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sendTitle" aria-describedby="sendText" tabindex="-1">
     <h2 id="sendTitle">הקישור מוכן</h2>
     <p id="sendText">שולחים את הקישור למי שצריך לחתום. אחרי החתימה המסמך החתום יופיע אצלך, ברשימה "מסמכים ששלחתי".</p>
     <label for="linkText" class="sr-only">הקישור לשליחה</label>
     <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
-    <p class="fine">הקישור בתוקף לשבוע. <span id="anyone">כל מי שמחזיק בו יכול לפתוח את המסמך ולחתום עליו.</span></p>
+    <ul id="linkList" role="list" hidden></ul>
+    <p class="fine"><span id="forOne">הקישור בתוקף לשבוע. </span><span id="forMany" hidden>כל קישור בתוקף לשבוע ומיועד לאדם אחד. </span><span id="anyone">כל מי שמחזיק בו יכול לפתוח את המסמך ולחתום עליו.</span></p>
     <button class="btn" id="passOpen" aria-expanded="false" aria-controls="passBox">הגנה בסיסמה</button>
     <div id="passBox" hidden>
       <label for="passNew">סיסמה לפתיחת המסמך (8 תווים לפחות)</label>
@@ -238,6 +353,8 @@
 
 <script src="/vendor/pdfjs/pdf.min.js"></script>
 <script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="/seal.js"></script>
 <script src="/app.js"></script>
+<script src="/stats.js"></script>
 </body>
 </html>

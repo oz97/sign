@@ -1,0 +1,47 @@
+/* The owner's page of counters (numbers.html). One series, one colour: the site's blue. */
+.numbers { width: 100%; max-width: calc(var(--wide) + 32px); margin: 0 auto; padding: 32px 16px 64px; }
+.numbers:focus { outline: none; }
+.numbers-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.numbers h1 { font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem); font-weight: 800; line-height: 1.15; margin: 0; }
+.numbers h2 { font-size: 1.1875rem; font-weight: 700; margin: 0 0 12px; }
+.ranges { display: flex; flex-wrap: wrap; gap: 8px; }
+.period, .about { color: var(--muted); margin: 8px 0 16px; }
+.about { margin-top: -6px; max-width: 60em; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: 12px; margin: 0 0 16px; }
+.tiles > div, .numbers .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+.tiles dt { color: var(--muted); }
+.tiles dd { margin: 2px 0 0; font-size: 2rem; font-weight: 700; line-height: 1.2; }
+.numbers .card { margin: 0 0 16px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 16px; margin-bottom: 16px; }
+.pair .card { margin: 0; }
+
+/* Days run from left to right, the latest on the right. */
+.chart { direction: ltr; position: relative; padding: 26px 0 0 2.75rem; }
+.plot { position: relative; height: 200px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--edge); outline-offset: 4px; }
+.grid { position: absolute; inset-inline: 0; border-top: 1px solid var(--line); }
+.grid span { position: absolute; right: 100%; top: -.75em; padding-right: 8px; color: var(--muted); font-size: .875rem; white-space: nowrap; }
+.col { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; }
+.col i { display: block; width: 100%; max-width: 24px; background: var(--pri); border-radius: 4px 4px 0 0; }
+.col.on { background: var(--tint); }
+.tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--deep); color: var(--on-deep); border-radius: 6px; padding: 2px 8px; font-size: .875rem; white-space: nowrap; direction: rtl; pointer-events: none; z-index: 1; }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: .875rem; padding-top: 6px; }
+.numbers details { margin-top: 14px; }
+.numbers summary { cursor: pointer; padding: 8px 0; color: var(--pri); font-weight: 500; }
+.table-wrap { overflow: auto; max-height: 26rem; }
+.numbers table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.numbers :is(th, td) { text-align: start; padding: 8px 12px 8px 0; padding-inline: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+
+.bars { list-style: none; margin: 0; padding: 0; }
+.bars li { display: grid; grid-template-columns: minmax(6rem, 38%) 1fr; align-items: center; gap: 4px 12px; padding: 5px 0; }
+.bars .name { overflow-wrap: anywhere; }
+.bars .track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bars i { flex: 0 1 auto; height: 14px; background: var(--pri); border-radius: 0 4px 4px 0; min-width: 2px; }
+[dir="rtl"] .bars i { border-radius: 4px 0 0 4px; }
+.bars b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.none { color: var(--muted); margin: 0; }
+.notes ul { margin: 0; padding-inline-start: 22px; }
+.notes li { margin-bottom: 6px; }
+html.a11y-contrast :is(.tiles > div, .numbers .card) { border-color: #fff; }
+html.a11y-contrast .col.on { background: #333; }
+html.a11y-contrast .tip { border: 1px solid #fff; }
+@media (forced-colors: active) { .col i, .bars i { background: CanvasText; forced-color-adjust: none; } }

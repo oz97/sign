@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<!-- The file is checked in this page. Its security policy has no address it could send anything to. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; frame-src https://stats.easysignlink.com; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check a signed document · Sign a document</title>
+<meta name="description" content="Check whether a document signed with EasySignLink has changed since it was signed. The check runs in your browser and the file is not sent anywhere.">
+<meta name="theme-color" content="#2a3ce6">
+<link rel="canonical" href="https://easysignlink.com/en/verify">
+<link rel="alternate" hreflang="he" href="https://easysignlink.com/verify">
+<link rel="alternate" hreflang="en" href="https://easysignlink.com/en/verify">
+<link rel="alternate" hreflang="x-default" href="https://easysignlink.com/en/verify">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/a11y.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="row">
+    <p class="site-name"><a href="/en/"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>Sign a document</span></a></p>
+    <div class="tools"><a class="btn small lang" id="lang" href="/verify" lang="he" hreflang="he">עברית</a></div>
+  </div>
+</header>
+
+<main id="main" class="doc" tabindex="-1">
+<div class="doc-head">
+<h1>Check a signed document</h1>
+<p>See whether a document signed on this site has changed since it was signed. The file is checked on your device and is not sent anywhere.</p>
+</div>
+<div id="drop">
+  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+  <button class="btn primary" id="pick">Choose the signed file</button>
+  <p>You can also drag the PDF file here.</p>
+</div>
+<section id="result" tabindex="-1" aria-labelledby="resultTitle" aria-describedby="resultText" hidden>
+  <h2 id="resultTitle"></h2>
+  <p id="resultText"></p>
+  <p class="file"><bdi id="resultFile"></bdi></p>
+  <dl id="facts" hidden></dl>
+  <p id="compare" hidden>Check that the certificate number is the same as on the last page of the document. The times here are shown in your device’s time zone, so they can look different from those on the certificate.</p>
+</section>
+
+<h2>How it works</h2>
+<p>When a document is signed through a link, the site adds a digital seal to the file. The seal fits only that exact file, and only the site can make it. If even one character in the file changes, the seal no longer fits.</p>
+<ul>
+  <li>Check the file as it was downloaded from the site. Saving it again in another program, printing it to a new file or adding notes counts as a change.</li>
+  <li>When several people signed, the check shows when each signature was made. The copy each of them saved is checked separately and has only one signature.</li>
+  <li>The certificate is added to documents signed through a link. A document signed with “Sign it myself” is never sent to the server, so it has no certificate.</li>
+  <li>The check works even after the document is deleted from the server, because everything it needs is in the file.</li>
+</ul>
+
+<h2>What the check does not show</h2>
+<ul>
+  <li>It does not show who signed. The site does not verify identity, and anyone who has the link can sign.</li>
+  <li>It does not show that the details filled in are correct.</li>
+  <li>It starts from the moment of signing. The person who sent the document should read the signed copy when it arrives and make sure it is the document that was sent. When several people signed, the signatures were put into the file on the sender’s device, and anyone who signed can compare it with their own copy.</li>
+</ul>
+<p>The <a href="/en/terms">terms of use</a> say more about what the signature is worth.</p>
+</main>
+
+<footer class="site">
+  <nav class="legal" aria-label="About this site">
+    <a href="/en/">Home page</a>
+    <a href="/en/verify" aria-current="page">Check a signed document</a>
+    <a href="/en/privacy">Privacy policy</a>
+    <a href="/en/terms">Terms of use</a>
+    <a href="/en/accessibility">Accessibility statement</a>
+  </nav>
+</footer>
+
+<script src="/seal.js"></script>
+<script src="/verify.js"></script>
+<script src="/stats.js"></script>
+</body>
+</html>

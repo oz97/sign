@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<!-- The owner's page. It shows nothing without the key in its address (#key), which is sent only to /api/numbers. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>המספרים של האתר · חתימה על מסמך</title>
+<meta name="theme-color" content="#2a3ce6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/numbers.css">
+<script src="/a11y.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#main">דילוג לתוכן</a>
+
+<header class="top">
+  <div class="row">
+    <p class="site-name"><a href="/"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>חתימה על מסמך</span></a></p>
+    <div class="tools"></div>
+  </div>
+</header>
+
+<main id="main" class="numbers" tabindex="-1">
+<div class="numbers-head">
+  <h1>המספרים של האתר</h1>
+  <div class="ranges" id="ranges" role="group" aria-label="תקופה" hidden>
+    <button type="button" class="btn small" data-days="7">7 ימים</button>
+    <button type="button" class="btn small" data-days="30">30 ימים</button>
+    <button type="button" class="btn small" data-days="90">90 ימים</button>
+    <button type="button" class="btn small" data-days="365">שנה</button>
+  </div>
+</div>
+<p id="state" role="status">טוען…</p>
+<div id="all" hidden>
+  <p class="period" id="period"></p>
+  <dl class="tiles" id="tiles"></dl>
+
+  <section class="card">
+    <h2>כניסות לפי יום</h2>
+    <div class="chart" id="chart"></div>
+    <details><summary>טבלה לפי יום</summary><div class="table-wrap" tabindex="0" role="region" aria-label="טבלה לפי יום"><table id="dayTable"></table></div></details>
+  </section>
+
+  <section class="card">
+    <h2>מה קורה עם המסמכים</h2>
+    <p class="about">כמה מהמסמכים שנשלחו נפתחו, נחתמו וחזרו. במסמך לכמה חותמים, כל אחד נספר בפתיחה ובחתימה.</p>
+    <div id="docs"></div>
+  </section>
+
+  <div class="pair">
+    <section class="card"><h2>מאיפה הגיעו</h2><div id="from"></div></section>
+    <section class="card"><h2>מדינות</h2><div id="country"></div></section>
+    <section class="card"><h2>צפיות בדפים</h2><div id="page"></div></section>
+    <section class="card"><h2>מכשירים</h2><div id="device"></div></section>
+    <section class="card"><h2>כמה חותמים במסמך</h2><div id="people"></div></section>
+    <section class="card"><h2>אפשרויות שהשתמשו בהן</h2><div id="how"></div></section>
+    <section class="card"><h2>תשובות לבקשת העוגיות</h2><div id="cookies"></div></section>
+  </div>
+
+  <section class="card notes">
+    <h2>איך לקרוא את המספרים</h2>
+    <ul>
+      <li>נספרות כניסות, לא אנשים. מי שנכנס שלוש פעמים נספר שלוש פעמים, וגם הכניסות שלך נספרות.</li>
+      <li>מי שנכנס דרך קישור לחתימה נספר גם ככניסה לדף הראשי.</li>
+      <li>רובוטים מסוננים לפי מה שהדפדפן מוסר, ולכן חלקם יכולים להיספר.</li>
+      <li>תשובות לבקשת העוגיות נספרות רק בדף הראשי.</li>
+      <li>המונים נמחקים אחרי שנתיים. יום מתחיל בחצות לפי שעון ישראל.</li>
+    </ul>
+  </section>
+</div>
+</main>
+
+<script src="/numbers.js"></script>
+</body>
+</html>

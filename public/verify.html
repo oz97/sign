@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<!-- The file is checked in this page. Its security policy has no address it could send anything to. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; frame-src https://stats.easysignlink.com; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בדיקת מסמך חתום · חתימה על מסמך</title>
+<meta name="description" content="בודקים אם מסמך שנחתם ב-EasySignLink השתנה מאז שנחתם. הבדיקה נעשית בדפדפן, והקובץ לא נשלח לשום מקום.">
+<meta name="theme-color" content="#2a3ce6">
+<link rel="canonical" href="https://easysignlink.com/verify">
+<link rel="alternate" hreflang="he" href="https://easysignlink.com/verify">
+<link rel="alternate" hreflang="en" href="https://easysignlink.com/en/verify">
+<link rel="alternate" hreflang="x-default" href="https://easysignlink.com/en/verify">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/a11y.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#main">דילוג לתוכן</a>
+
+<header class="top">
+  <div class="row">
+    <p class="site-name"><a href="/"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>חתימה על מסמך</span></a></p>
+    <div class="tools"><a class="btn small lang" id="lang" href="/en/verify" lang="en" hreflang="en">English</a></div>
+  </div>
+</header>
+
+<main id="main" class="doc" tabindex="-1">
+<div class="doc-head">
+<h1>בדיקת מסמך חתום</h1>
+<p>כאן בודקים אם מסמך שנחתם באתר השתנה מאז החתימה. הקובץ נבדק במכשיר שלך ולא נשלח לשום מקום.</p>
+</div>
+<div id="drop">
+  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+  <button class="btn primary" id="pick">בחירת הקובץ החתום</button>
+  <p>אפשר גם לגרור לכאן את קובץ ה-PDF.</p>
+</div>
+<section id="result" tabindex="-1" aria-labelledby="resultTitle" aria-describedby="resultText" hidden>
+  <h2 id="resultTitle"></h2>
+  <p id="resultText"></p>
+  <p class="file"><bdi id="resultFile"></bdi></p>
+  <dl id="facts" hidden></dl>
+  <p id="compare" hidden>כדאי לוודא שמספר האישור זהה למספר שבעמוד האחרון של המסמך. השעות מוצגות כאן לפי אזור הזמן של המכשיר שלך, ולכן הן יכולות להיראות שונות מאלה שבאישור.</p>
+</section>
+
+<h2>איך זה עובד</h2>
+<p>כשחותמים על מסמך דרך קישור, האתר מוסיף לקובץ חותם דיגיטלי. החותם מתאים רק לקובץ הזה בדיוק, ורק האתר יכול ליצור אותו. אם משנים בקובץ אפילו תו אחד, החותם כבר לא מתאים.</p>
+<ul>
+  <li>צריך לבדוק את הקובץ כמו שהורד מהאתר. שמירה מחדש בתוכנה אחרת, הדפסה לקובץ חדש או הוספת הערות נחשבות לשינוי.</li>
+  <li>כשכמה אנשים חתמו, הבדיקה מראה מתי נחתמה כל חתימה. העותק שכל אחד מהם שמר נבדק בנפרד, ויש בו רק חתימה אחת.</li>
+  <li>האישור נוסף למסמכים שנחתמו דרך קישור. מסמך שנחתם במסלול "לחתום בעצמי" לא נשלח לשרת, ולכן אין לו אישור.</li>
+  <li>הבדיקה פועלת גם אחרי שהמסמך נמחק מהשרת, כי כל מה שצריך נמצא בקובץ עצמו.</li>
+</ul>
+
+<h2>מה הבדיקה לא מראה</h2>
+<ul>
+  <li>היא לא מראה מי חתם. האתר לא מאמת זהות, וכל מי שיש לו את הקישור יכול לחתום.</li>
+  <li>היא לא מראה שהפרטים שמולאו במסמך נכונים.</li>
+  <li>היא מתחילה מרגע החתימה. מי ששלח את המסמך צריך לקרוא את העותק החתום כשהוא מגיע, ולוודא שזה המסמך שנשלח. כשכמה אנשים חתמו, החתימות חוברו לקובץ במכשיר של השולח, ומי שחתם יכול להשוות לעותק שלו.</li>
+</ul>
+<p>עוד על התוקף של החתימה אפשר לקרוא ב<a href="/terms">תנאי השימוש</a>.</p>
+</main>
+
+<footer class="site">
+  <nav class="legal" aria-label="מידע על האתר">
+    <a href="/">לדף הראשי</a>
+    <a href="/verify" aria-current="page">בדיקת מסמך חתום</a>
+    <a href="/privacy">מדיניות פרטיות</a>
+    <a href="/terms">תנאי שימוש</a>
+    <a href="/accessibility">הצהרת נגישות</a>
+  </nav>
+</footer>
+
+<script src="/seal.js"></script>
+<script src="/verify.js"></script>
+<script src="/stats.js"></script>
+</body>
+</html>
