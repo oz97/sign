@@ -147,7 +147,7 @@
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M9 13h30M19 13V8h10v5M13 13l2 28h18l2-28M21 21v12M27 21v12"/></svg>
             <strong>After signing</strong>
-            <span>The copy waiting to be signed is deleted after signing, and the signed copy is deleted after it is downloaded. Anything left is deleted by itself, after two weeks at most.</span>
+            <span>The copy waiting to be signed is deleted after signing, and the signed copy is deleted after it is downloaded. Anything left is deleted by itself, a week after the link’s time limit at most.</span>
           </li>
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5l15 6v12c0 10-6 16-15 20-9-4-15-10-15-20V11z"/><path d="M17 24l5 5 9-10"/></svg>
@@ -181,6 +181,10 @@
   </section>
 
   <section id="work" aria-label="Document" hidden>
+    <div id="note" role="group" aria-labelledby="noteTitle" hidden>
+      <h2 id="noteTitle">Message from the sender</h2>
+      <p id="noteText" dir="auto"></p>
+    </div>
     <div id="pages" dir="ltr"></div>
   </section>
 </main>
@@ -300,6 +304,41 @@
   </div>
 </div>
 
+<div class="sheet" id="moreSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="moreTitle" tabindex="-1">
+    <h2 id="moreTitle">Message and time limit</h2>
+    <label for="moreNote">Message to the signer (optional)</label>
+    <textarea class="field" id="moreNote" rows="4" maxlength="500" dir="auto" aria-describedby="moreHelp"></textarea>
+    <p class="fine" id="moreHelp">Up to 500 characters. The message is encrypted with the document and shown only to whoever opens the link. It does not stay in the signed document.</p>
+    <p class="label" id="daysTitle">How long it can be signed</p>
+    <div class="modes" id="days" role="group" aria-labelledby="daysTitle" aria-describedby="daysHelp">
+      <button class="btn small" data-days="1" aria-pressed="false">1 day</button>
+      <button class="btn small" data-days="3" aria-pressed="false">3 days</button>
+      <button class="btn small" data-days="7" aria-pressed="true">1 week</button>
+      <button class="btn small" data-days="30" aria-pressed="false">30 days</button>
+    </div>
+    <p class="fine" id="daysHelp">After that it can no longer be signed, and the document is deleted from the server.</p>
+    <div class="actions">
+      <button class="btn primary" id="moreSave">OK</button>
+      <button class="btn" id="moreCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="noSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="noTitle" aria-describedby="noText" tabindex="-1">
+    <h2 id="noTitle">Decline to sign?</h2>
+    <p id="noText"></p>
+    <label for="noWhy">Reason (optional)</label>
+    <textarea class="field" id="noWhy" rows="3" maxlength="500" dir="auto" aria-describedby="noHelp"></textarea>
+    <p class="fine" id="noHelp">Up to 500 characters. The reason is encrypted, and only the sender can read it.</p>
+    <div class="actions">
+      <button class="btn primary" id="noSend">Send my answer</button>
+      <button class="btn" id="noCancel">Back to the document</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet" id="sendSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sendTitle" aria-describedby="sendText" tabindex="-1">
     <h2 id="sendTitle">Your link is ready</h2>
@@ -307,7 +346,7 @@
     <label for="linkText" class="sr-only">Link to send</label>
     <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
     <ul id="linkList" role="list" hidden></ul>
-    <p class="fine"><span id="forOne">The link works for one week. </span><span id="forMany" hidden>Each link works for one week and is for one person. </span><span id="anyone">Anyone who has it can open the document and sign it.</span></p>
+    <p class="fine"><span id="until"></span><span id="anyone">Anyone who has it can open the document and sign it.</span></p>
     <button class="btn" id="passOpen" aria-expanded="false" aria-controls="passBox">Protect with a password</button>
     <div id="passBox" hidden>
       <label for="passNew">Password for opening the document (at least 8 characters)</label>

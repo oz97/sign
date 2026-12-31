@@ -46,6 +46,8 @@ const S = {
   link: null,      // {id, key, token, opened} when the document was opened from a signing link
   collect: null,   // the sent-list entry when the sender is looking at the signed copy
   seal: '',        // for a signed document: 'ok' when it carries the site's seal, 'bad' when the seal was wrong
+  note: '',        // a message from the sender to the signer, inside the encrypted file
+  days: 7,         // how long the link will work, as the sender chose
   saved: false,    // the sender already downloaded that copy in this view
 };
 
@@ -64,7 +66,7 @@ function say(text) {
   setTimeout(() => { live.textContent = text; }, 60);
 }
 
-const SHEETS = ['padSheet', 'sendSheet', 'passSheet', 'addSheet', 'fillSheet', 'whoSheet', 'cornerSheet'];
+const SHEETS = ['padSheet', 'sendSheet', 'passSheet', 'addSheet', 'fillSheet', 'whoSheet', 'cornerSheet', 'moreSheet', 'noSheet'];
 
 // While a dialog or the "working" screen is up, the rest of the page takes no keyboard or
 // screen-reader focus.
@@ -213,6 +215,12 @@ function readWho(lib) {
   const data = readNote(lib, MARK_KEY), who = data && Array.isArray(data.who) ? data.who : [];
   return who.length > 1 && who.length <= MAX_SIGNERS ? who.map(name => String(name).slice(0, 40)) : [];
 }
+const MAX_NOTE = 500, MAX_REASON = 500;
+const cleanText = (text, most) => (typeof text === 'string' ? text.replace(/\r\n?/g, '\n').trim().slice(0, most) : '');
+function readMessage(lib) {
+  const data = readNote(lib, MARK_KEY);
+  return cleanText(data && data.note, MAX_NOTE);
+}
 function readFilled(lib) {
   const data = readNote(lib, FILL_KEY);
   if (!data || !Array.isArray(data.fields)) return [];
@@ -224,7 +232,7 @@ function writeSpots(lib, spots) {
   const info = infoDict(lib, true);
   const key = PDFLib.PDFName.of(MARK_KEY);
   if (spots && spots.length) {
-    const data = { v: 1, g: EN ? 'en' : 'he', ...(S.who.length && { who: S.who }), spots: spots.map(s => ({ p: s.p, x: round4(s.x), y: round4(s.y), w: round4(s.w), h: round4(s.h), k: s.k, ...(s.l && { l: s.l }), ...(s.o && { o: 1 }), ...(s.n && { n: s.n }) })) };
+    const data = { v: 1, g: EN ? 'en' : 'he', ...(S.who.length && { who: S.who }), ...(S.note && { note: S.note }), spots: spots.map(s => ({ p: s.p, x: round4(s.x), y: round4(s.y), w: round4(s.w), h: round4(s.h), k: s.k, ...(s.l && { l: s.l }), ...(s.o && { o: 1 }), ...(s.n && { n: s.n }) })) };
     info.set(key, PDFLib.PDFHexString.fromText(JSON.stringify(data)));
   } else {
     info.delete(key);
@@ -292,11 +300,12 @@ async function openFile(file) {
 // Puts a PDF on screen. from.link: it came from a signing link. from.collect: it is the signed
 // copy the sender is collecting, so it is shown as finished.
 async function showDocument(bytes, name, from) {
-  let spots = [], filled = [], who = [], converted = false;
+  let spots = [], filled = [], who = [], note = '', converted = false;
   try {
     const lib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
     spots = readSpots(lib);
     if (from.link && from.link.part != null) who = readWho(lib);
+    if (from.link) note = readMessage(lib);
     if (from.collect) filled = readFilled(lib);
   } catch (e) {
     bytes = await rasterize(bytes);
@@ -305,14 +314,15 @@ async function showDocument(bytes, name, from) {
   const doc = await pdfjsLib.getDocument(docParams(bytes)).promise;
   if (S.doc) S.doc.destroy();
   Object.assign(S, { bytes, name, doc, spots, filled, who, cur: 0, part: who.length ? from.link.part : null, ready: false, locked: spots.length > 0, sig: null, out: null,
-    link: from.link || null, collect: from.collect || null, seal: from.seal || '', saved: false });
+    link: from.link || null, collect: from.collect || null, seal: from.seal || '', note, days: USUAL_DAYS, saved: false });
   if (S.collect) { S.mode = 'done'; S.out = { bytes, name }; }
   else S.mode = S.locked || S.link ? 'sign' : 'prepare';
   if (!from.photos) dropPhotos();
   $('home').hidden = $('scan').hidden = true; $('work').hidden = false; $('restart').hidden = false;
   await buildPages(doc);
   drawSpots();
-  if (S.mode === 'sign' && S.spots.length) scrollToSpot(signSpots()[0] || S.spots.find(mine) || S.spots[0]); else window.scrollTo(0, 0);
+  // A message from the sender is above the document, so then the page starts at the top.
+  if (S.mode === 'sign' && S.spots.length && !S.note) scrollToSpot(signSpots()[0] || S.spots.find(mine) || S.spots[0]); else window.scrollTo(0, 0);
   moveFocus($('hint'));
   if (converted) toast(t('המסמך מוגן מפני עריכה, ולכן הדפים הומרו לתמונות.', 'This document is protected against editing, so its pages were turned into images.'));
 }
@@ -322,7 +332,7 @@ function restart(notice) {
   if (S.doc) S.doc.destroy();
   if (pageWatcher) pageWatcher.disconnect();
   Object.assign(S, { bytes: null, name: '', doc: null, spots: [], filled: [], who: [], cur: 0, part: null, ready: false, mode: 'home', locked: false, sig: null, out: null,
-    link: null, collect: null, seal: '', saved: false });
+    link: null, collect: null, seal: '', note: '', days: USUAL_DAYS, saved: false });
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   const box = $('notice');
   box.textContent = typeof notice === 'string' ? notice : '';
@@ -1064,6 +1074,9 @@ function updateChrome() {
     } else bar.append(
       barButton(t('יצירת קישור לחתימה', 'Create signing link'), createLink, true, !n),
       barButton(t('לחתום בעצמי', 'Sign it myself'), () => { S.mode = 'sign'; S.sig = null; S.ready = false; drawSpots(); startSigning(); }, false, !n));
+    const chosen = S.note || S.days !== USUAL_DAYS;
+    bar.append(barButton(chosen ? t('הודעה ותוקף (נבחרו)', 'Message and time limit (set)') : t('הודעה ותוקף', 'Message and time limit'), openMore));
+    bar.lastChild.dataset.more = '1';
     if (P.pages.length && !S.spots.length) bar.append(barButton(t('חזרה לתמונות', 'Back to the photos'), showPhotos));
   } else if (S.mode === 'sign') {
     if (!S.sig) {
@@ -1076,7 +1089,9 @@ function updateChrome() {
       bar.append(barButton(t('סיום', 'Finish'), finishSigning, true), barButton(t('לחתום מחדש', 'Sign again'), openPad));
       if (fields) bar.append(barButton(t('שינוי הפרטים', 'Change details'), () => openFill()));
     }
+    if (S.link && !S.sig) bar.append(barButton(t('לא רוצה לחתום', 'I do not want to sign'), openNo));
     if (S.part !== null) text = t('המסמך הזה לחתימה של כמה אנשים, והמקומות המודגשים הם שלך, ', 'Several people are signing this document, and the highlighted places are yours, ') + S.who[S.part] + '. ' + text;
+    if (S.note && S.link && !S.sig) text = t('השולח צירף הודעה, והיא מופיעה מעל המסמך. ', 'The sender added a message, shown above the document. ') + text;
   } else if (S.mode === 'done') {
     if (S.collect) {
       if (S.seal === 'bad') {
@@ -1102,6 +1117,7 @@ function updateChrome() {
   bar.classList.toggle('many', bar.childElementCount > 2);
   hint.textContent = text; hint.hidden = !text;
   $('fields').hidden = S.mode !== 'prepare';
+  $('note').hidden = !(S.mode === 'sign' && S.link && S.note); $('noteText').textContent = S.link ? S.note : '';
   drawWho();
   // The other language is another page. A signer takes the link along; anywhere else with a
   // document open, going there would lose the work, so the button is put away.
@@ -1422,6 +1438,25 @@ const MIN_PASSWORD = 8;
 // Encrypts the marked document, stores it on the server and shows the link to send.
 function createLink() { return makeLink(''); }
 
+/* What the sender may add before the link is made: a message to the signer and how long the link works. */
+const USUAL_DAYS = 7;
+let daysPicked = USUAL_DAYS;
+function pickDays(days) {
+  daysPicked = days;
+  for (const b of $('days').children) b.setAttribute('aria-pressed', String(+b.dataset.days === days));
+}
+function openMore() { $('moreNote').value = S.note; pickDays(S.days); openSheet('moreSheet'); }
+function saveMore() {
+  S.note = cleanText($('moreNote').value, MAX_NOTE); S.days = daysPicked;
+  closeMore();
+}
+function closeMore() {
+  updateChrome();      // the button says whether something was chosen
+  closeSheet('moreSheet', () => [...$('bar').children].find(b => b.dataset.more) || firstAction());
+}
+// When a link stops working. Links made before this could be chosen work for a week.
+const linkEnd = entry => new Date(entry.until || entry.at + USUAL_DAYS * 24 * 3600 * 1000).toLocaleString(t('he-IL', 'en-GB'), { dateStyle: 'short', timeStyle: 'short' });
+
 const hasPassword = entry => !!(entry.who ? entry.pass : entry.fileKey);
 
 // Fills in the window with the link to send, or with a link for each signer.
@@ -1447,7 +1482,8 @@ function showLinks(entry, password, kept) {
   $('sendCopy').classList.toggle('primary', !navigator.share);
   $('linkNote').hidden = !local;
   $('keepNote').hidden = kept;
-  $('forOne').hidden = several; $('forMany').hidden = !several;
+  $('until').textContent = several ? t('הקישורים בתוקף עד ', 'The links work until ') + linkEnd(entry) + t(', וכל אחד מהם מיועד לאדם אחד. ', ', and each one is for one person. ')
+    : t('הקישור בתוקף עד ', 'The link works until ') + linkEnd(entry) + '. ';
   $('anyone').hidden = locked;
   // A password can be added only while the document is still open here.
   $('passOpen').hidden = locked || S.mode === 'home'; $('passOpen').setAttribute('aria-expanded', 'false');
@@ -1472,6 +1508,8 @@ async function makeLink(password) {
     if (password) access['X-Link-Token' + many] = linkTokens.join();
     // For the anonymous counters only: made from photos, or the same document again, now with a password.
     if (P.pages.length) access['X-Made-From'] = 'photos';
+    if (S.note) access['X-Message'] = '1';
+    access['X-Days'] = String(S.days);
     if (before) access['X-Replaces'] = '1';
     const fileKey = several ? crypto.getRandomValues(new Uint8Array(32)) : opening[0];
     let file = await sealFile(fileKey, pdf, baseName(S.name) + '.pdf');
@@ -1479,7 +1517,7 @@ async function makeLink(password) {
     const res = await api('POST', '', null, file, access);
     if (res.status === 429) { toast(t('נשלחו יותר מדי מסמכים בזמן קצר. מנסים שוב בעוד דקה.', 'Too many documents were sent in a short time. Try again in a minute.')); return; }
     if (!res.ok) throw new Error('upload refused: ' + res.status);
-    const entry = { id: (await res.json()).id, key: b64u(key), owner, name: baseName(S.name), at: Date.now() };
+    const made = await res.json(), entry = { id: made.id, key: b64u(key), owner, name: baseName(S.name), at: Date.now(), until: made.expires };
     // The password itself is not kept. What it was turned into is, to open the signed copy later.
     if (password || several) entry.fileKey = b64u(fileKey);
     if (several) { entry.who = S.who.map((name, i) => ({ name, key: b64u(keys[i]) })); if (password) entry.pass = 1; }
@@ -1522,7 +1560,7 @@ async function finishSigning() {
       // One of several signers sends only the signature and the details; the sender puts them together.
       const sent = shared ? partOf(job) : bytes;
       const res = await api('POST', S.link.id + '/signed', S.link.token, await sealFile(S.link.key, sent, shared ? 'part' : name), { ...S.link.extra, ...(times && { 'X-Times': times.times, 'X-Fingerprint': await Seal.fingerprint(bytes) }) });
-      if (res.status === 410) { restart(shared ? USED : t('המסמך הזה כבר נחתם.', 'This document has already been signed.')); return; }
+      if (res.status === 410) { restart(await declined(res) ? DECLINED : shared ? USED : t('המסמך הזה כבר נחתם.', 'This document has already been signed.')); return; }
       if (!res.ok) { toast(t('המסמך החתום לא נשלח. בודקים את החיבור ולוחצים שוב על "סיום".', 'The signed document was not sent. Check your connection and press “Finish” again.')); return; }
       if (times) {
         // The document has been sent by now, so nothing here may look like a failure to send.
@@ -1547,6 +1585,47 @@ async function finishSigning() {
   } finally {
     busy('');
   }
+}
+
+/* The signer may say no. The answer goes back encrypted, like a signature, and ends the document for everyone. */
+const DECLINED = t('על המסמך הזה כבר אי אפשר לחתום, כי נשלח סירוב לחתום עליו.', 'This document can no longer be signed, because someone declined to sign it.');
+const declined = async res => (await res.json()).state === 'declined';
+function openNo() {
+  $('noText').textContent = t('השולח יראה את הסירוב ברשימת המסמכים שלו, והמסמך יימחק מהשרת. אי אפשר לבטל סירוב אחרי ששולחים אותו.', 'The sender will see this in their list of documents, and the document will be deleted from the server. It cannot be undone once sent.')
+    + (S.part !== null ? t(' הסירוב מבטל את המסמך אצל כל החותמים, גם אם חלקם כבר חתמו.', ' It cancels the document for all the signers, even if some have already signed.') : '');
+  $('noWhy').value = '';
+  openSheet('noSheet');
+}
+function closeNo() { closeSheet('noSheet'); }
+async function sendNo() {
+  const link = S.link;
+  busy(t('שולח את הסירוב…', 'Sending your answer…'));
+  try {
+    const why = new TextEncoder().encode(JSON.stringify({ v: 1, why: cleanText($('noWhy').value, MAX_REASON) }));
+    const res = await api('POST', link.id + '/decline', link.token, await sealFile(link.key, why, 'answer'), link.extra);
+    let end = '';
+    if (res.ok) end = t('הסירוב נשלח, והמסמך נמחק מהשרת. השולח יראה את התשובה ברשימת המסמכים שלו.', 'Your answer was sent and the document was deleted from the server. The sender will see it in their list of documents.');
+    else if (res.status === 410) end = await declined(res) ? DECLINED : S.part !== null ? USED : t('המסמך הזה כבר נחתם.', 'This document has already been signed.');
+    else if (res.status === 404) end = t('הקישור כבר לא בתוקף, ולכן הסירוב לא נשלח.', 'This link is no longer valid, so your answer was not sent.');
+    else throw new Error('not taken: ' + res.status);
+    $('noSheet').hidden = true; shield();
+    restart(end);
+  } catch (e) {
+    console.error(e);
+    toast(t('הסירוב לא נשלח. בודקים את החיבור ומנסים שוב.', 'Your answer was not sent. Check your connection and try again.'));
+  } finally {
+    busy('');
+  }
+}
+// The sender reads the answer once, and it stays in this browser's list: {by, why}.
+async function readNo(entry, by) {
+  const res = await api('GET', entry.id + '/decline', entry.owner);
+  if (!res.ok) throw new Error('no answer: ' + res.status);
+  let why = '';
+  try { why = cleanText(JSON.parse(new TextDecoder().decode((await unseal(unb64u(entry.fileKey || entry.key), new Uint8Array(await res.arrayBuffer()))).bytes)).why, MAX_REASON); }
+  catch (e) { console.error(e); }      // the answer counts even when its reason cannot be read
+  entry.no = { by: entry.who && entry.who[by] ? entry.who[by].name : '', why };
+  updateSent(entry.id, { no: entry.no });
 }
 
 const USED = t('מהקישור הזה כבר חתמו.', 'This link has already been used to sign.');
@@ -1813,7 +1892,7 @@ function dropSent(id) { saveSent(loadSent().filter(e => e.id !== id)); }
 const SENT_LABEL = {
   ready: t('כולם חתמו', 'Everyone signed'), expired: t('לא כולם חתמו בזמן', 'Not everyone signed in time'),
   pending: t('ממתין לחתימה', 'Waiting for signature'), signed: t('נחתם', 'Signed'), done: t('הורד ונמחק מהשרת', 'Downloaded and deleted'), gone: t('לא זמין עוד', 'No longer available'), error: t('אין חיבור לשרת', 'Cannot reach the server'),
-  checking: t('בודק…', 'Checking…'),
+  checking: t('בודק…', 'Checking…'), declined: t('סירוב לחתום', 'Declined'),
 };
 const SETTLE_MS = 3 * 60 * 1000;   // how long a "not found" answer must repeat before it is believed
 
@@ -1823,14 +1902,16 @@ const SETTLE_MS = 3 * 60 * 1000;   // how long a "not found" answer must repeat 
 // it has been repeated for SETTLE_MS.
 async function sentState(entry) {
   if (entry.done) return 'done';
+  if (entry.no) return 'declined';
   try {
     const res = await api('GET', entry.id + '/status', entry.owner);
     if (!res.ok) return 'error';
-    const { state, parts } = await res.json();
+    const { state, parts, by } = await res.json();
     if (Array.isArray(parts)) entry.parts = parts;      // who has signed so far
     const now = Date.now();
     if (state !== 'gone') {
       if (entry.goneAt) updateSent(entry.id, { goneAt: 0 });
+      if (state === 'declined') await readNo(entry, by);
       return state;
     }
     if (now - entry.at < SETTLE_MS) return 'pending';
@@ -1856,7 +1937,7 @@ function renderSent() {
   $('sent').hidden = !list.length;
   clearTimeout(sentTimer);
   // while a document is waiting, look again every minute as long as this screen is open
-  if (list.some(e => !e.done)) {
+  if (list.some(e => !e.done && !e.no)) {
     sentTimer = setTimeout(() => { if (S.mode === 'home' && !document.hidden) renderSent(); }, 60000);
   }
   const ids = new Set(list.map(e => e.id));
@@ -1872,8 +1953,10 @@ function renderSent() {
       li.dataset.id = entry.id;
       const info = el('div', 'info');
       info.append(el('strong', '', entry.name || t('מסמך', 'Document')), el('span', 'when', new Date(entry.at).toLocaleDateString(t('he-IL', 'en-GB')) + (hasPassword(entry) ? t(' · מוגן בסיסמה', ' · Password') : '')));
+      info.append(el('span', 'when until'));
       if (entry.who) info.append(el('ul', 'people'));
-      li.append(info, el('span', 'state', SENT_LABEL.checking), el('div', 'row-actions'));
+      li.append(info, el('span', 'state', SENT_LABEL.checking), el('div', 'answer'), el('div', 'row-actions'));
+      li.querySelector('.answer').hidden = true;
     }
     if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
     sentState(entry).then(st => showSentState(li, entry, st));
@@ -1896,9 +1979,18 @@ function showSentState(li, entry, st) {
     });
     people.hidden = !parts.length;
   }
+  const until = li.querySelector('.until'), answer = li.querySelector('.answer');
+  until.textContent = st === 'pending' ? t('הקישור בתוקף עד ', 'The link works until ') + linkEnd(entry) : ''; until.hidden = !until.textContent;
+  answer.textContent = ''; answer.hidden = st !== 'declined';
+  if (st === 'declined') {
+    const line = (label, text) => { const p = el('p'), said = el('bdi', '', text); p.append(el('strong', '', label), ' ', said); answer.append(p); };
+    if (entry.no.by) line(t('הסירוב הגיע מ:', 'Declined by:'), entry.no.by);
+    if (entry.no.why) line(t('הסיבה שנכתבה:', 'Reason given:'), entry.no.why); else answer.append(el('p', '', t('לא נכתבה סיבה.', 'No reason was given.')));
+  }
   const held = li.contains(document.activeElement);
   const state = li.querySelector('.state'), actions = li.querySelector('.row-actions'), name = entry.name || t('מסמך', 'Document');
   if (li.dataset.state && st === 'signed') say(t('המסמך ', 'The document ') + name + t(' נחתם.', ' has been signed.'));
+  if (li.dataset.state && st === 'declined') say(t('הגיע סירוב לחתום על המסמך ', 'Someone declined to sign the document ') + name);
   li.dataset.state = st;
   if (st === 'ready' && li.dataset.state) say(t('כולם חתמו על המסמך ', 'Everyone has signed the document ') + name);
   state.textContent = st === 'pending' && entry.who ? parts.filter(Boolean).length + t(' מתוך ', ' of ') + parts.length + t(' חתמו', ' signed') : SENT_LABEL[st] || st;
@@ -1909,6 +2001,7 @@ function showSentState(li, entry, st) {
   if (st === 'expired') actions.append(rowButton(t('מחיקה', 'Delete'), () => cancelSent(entry), false, name));
   if (st === 'pending' && entry.who) actions.append(rowButton(t('הקישורים', 'Links'), () => { showLinks(entry, '', true); openSheet('sendSheet'); }, false, name), rowButton(t('ביטול', 'Cancel'), () => cancelSent(entry), false, name));
   else if (st === 'pending') actions.append(rowButton(t('העתקת הקישור', 'Copy link'), () => copyText(linkFor(entry)), false, name), rowButton(t('ביטול', 'Cancel'), () => cancelSent(entry), false, name));
+  if (st === 'declined') actions.append(rowButton(t('הסרה מהרשימה', 'Remove from list'), () => forgetDeclined(entry), false, name));
   if (st === 'done' || st === 'gone') actions.append(rowButton(t('הסרה מהרשימה', 'Remove from list'), () => { dropSent(entry.id); renderSent(); }, false, name));
   if (held) moveFocus(actions.querySelector('button') || $('sentRefresh'));
 }
@@ -1940,6 +2033,18 @@ async function cancelSent(entry) {
   try {
     if (await removeFromServer(entry)) { dropSent(entry.id); toast(t('המסמך נמחק מהשרת והקישור בוטל.', 'The document was deleted from the server and the link no longer works.')); }
     else toast(t('לא הצלחתי למחוק את המסמך. בודקים את החיבור ומנסים שוב.', 'The document could not be deleted. Check your connection and try again.'));
+  } finally {
+    busy('');
+    renderSent();
+  }
+}
+
+// The answer of someone who declined is deleted from the server together with its place in the list.
+async function forgetDeclined(entry) {
+  busy(t('מסיר מהרשימה…', 'Removing from the list…'));
+  try {
+    if (await removeFromServer(entry)) dropSent(entry.id);
+    else toast(t('לא הצלחתי למחוק את הסירוב מהשרת. בודקים את החיבור ומנסים שוב.', 'The answer could not be deleted from the server. Check your connection and try again.'));
   } finally {
     busy('');
     renderSent();
@@ -1986,7 +2091,7 @@ async function removeCollected() {
     entry.done = true;
     updateSent(entry.id, { done: true });
   } catch (e) {
-    toast(t('לא הצלחתי למחוק כרגע. אפשר לנסות שוב, והעותק יימחק מעצמו, לכל היותר בתוך שבועיים.', 'It could not be deleted right now. You can try again, and the copy will be deleted by itself within two weeks at most.'));
+    toast(t('לא הצלחתי למחוק כרגע. אפשר לנסות שוב, והעותק יימחק מעצמו, לכל היותר שבוע אחרי סוף התוקף של הקישור.', 'It could not be deleted right now. You can try again, and the copy will be deleted by itself, a week after the link’s time limit at most.'));
   } finally {
     busy('');
     updateChrome();
@@ -2015,13 +2120,14 @@ async function openLink(id, keyText) {
       res = await api('GET', id, token);
       if (res.status !== 404) break;
     }
+    if (res.status === 410 && await declined(res)) { restart(DECLINED); return; }
     if (res.status === 410) {
       const mine = loadSent().find(e => e.id === id && !e.done);
       if (mine && !mine.who) await collect(mine); else restart(mine ? USED : t('המסמך הזה כבר נחתם.', 'This document has already been signed.'));
       return;
     }
     if (res.status === 403) { askPassword(id, key, token); return; }
-    if (!res.ok) { restart(t('הקישור כבר לא בתוקף. ייתכן שהמסמך נחתם, בוטל, או שעבר יותר משבוע. אם הקישור נוצר ממש עכשיו, מנסים שוב בעוד דקה.', 'This link is no longer valid. The document may have been signed or cancelled, or more than a week has passed. If the link was created just now, try again in a minute.')); return; }
+    if (!res.ok) { restart(t('הקישור כבר לא בתוקף. ייתכן שהמסמך נחתם, בוטל, או שהתוקף נגמר. אם הקישור נוצר ממש עכשיו, מנסים שוב בעוד דקה.', 'This link is no longer valid. The document may have been signed or cancelled, or the link’s time limit has passed. If the link was created just now, try again in a minute.')); return; }
     const file = await openShared(key, new Uint8Array(await res.arrayBuffer()));
     await showDocument(file.bytes, file.name, { link: { id, key: file.key, part: file.part, token, opened: res.headers.get('X-Opened') } });
   } catch (e) {
@@ -2071,8 +2177,9 @@ async function tryPassword() {
       closePassword();
       await showDocument(file.bytes, file.name, { link: { id: doc.id, key: file.key, part: file.part, token, extra, opened: res.headers.get('X-Opened') } });
     } else if (res.status === 410) {
+      const no = await declined(res);
       closePassword();
-      restart(t('המסמך הזה כבר נחתם.', 'This document has already been signed.'));
+      restart(no ? DECLINED : t('המסמך הזה כבר נחתם.', 'This document has already been signed.'));
     } else if (res.status === 403) problem = t('הסיסמה לא נכונה. בודקים אותה ומנסים שוב.', 'That password is not right. Check it and try again.');
     else if (res.status === 429) problem = t('היו יותר מדי ניסיונות. מנסים שוב בעוד דקה.', 'Too many attempts. Try again in a minute.');
     else problem = t('המסמך לא נמצא. ייתכן שהוא בוטל. אפשר לנסות שוב בעוד דקה.', 'The document was not found. It may have been cancelled. You can try again in a minute.');
@@ -2112,7 +2219,7 @@ const HAS_CAMERA = matchMedia('(any-pointer: coarse)').matches;
 const isPhoto = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
 
 const P = {
-  pages: [],       // [{file, corners, guess, sure, quarters, blob, url, w, h}] corners as parts of the photo
+  pages: [],       // [{file, corners, near, guess, sure, quarters, blob, url, w, h}] corners as parts of the photo; near: the likely ones, when not sure; fitted: see scan.js
   look: 'color',   // color | grey | photo
   name: null,      // the document's name, once it was typed
   run: 0,          // goes up when the photos are put away, so work that is still going on is dropped
@@ -2121,7 +2228,7 @@ const P = {
 function working(text) { P.busy = !!text; busy(text); }
 
 let scanner = null;      // {worker, jobs, next}
-function scanJob(px, corners, quarters, look) {
+function scanJob(px, found, quarters, look) {
   if (!scanner) {
     // from a blob: address, so that it is under this page's security policy (as with the PDF worker below)
     const boot = 'importScripts(' + JSON.stringify(new URL('/scan.js', location.origin).href) + ');';
@@ -2135,7 +2242,7 @@ function scanJob(px, corners, quarters, look) {
   }
   return new Promise((yes, no) => {
     const id = scanner.next++; scanner.jobs.set(id, { yes, no });
-    scanner.worker.postMessage({ id, data: px.data.buffer, w: px.width, h: px.height, corners, quarters, look }, [px.data.buffer]);
+    scanner.worker.postMessage({ id, data: px.data.buffer, w: px.width, h: px.height, found, quarters, look }, [px.data.buffer]);
   });
 }
 function stopScanner(why) {
@@ -2173,12 +2280,12 @@ const toJpeg = (c, q) => new Promise((yes, no) => c.toBlob(b => (b ? yes(b) : no
 async function workPhoto(page, corners) {
   const run = P.run, px = await photoPixels(page.file);
   if (run !== P.run) return;
-  const got = await scanJob(px, corners, page.quarters, P.look);
+  const got = await scanJob(px, corners && { corners, sure: page.sure, near: page.near, fitted: page.fitted }, page.quarters, P.look);
   const c = document.createElement('canvas'); c.width = got.w; c.height = got.h;
   c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(got.data), got.w, got.h), 0, 0);
   const blob = await toJpeg(c, 0.82); c.width = c.height = 0;
   if (run !== P.run) return;
-  if (!corners) { page.sure = got.sure; page.guess = got.guess; }
+  if (!corners) { page.sure = got.sure; page.near = got.near; page.fitted = got.fitted; page.guess = got.guess; }
   if (page.url) URL.revokeObjectURL(page.url);
   Object.assign(page, { corners: got.corners, blob, w: got.w, h: got.h, url: URL.createObjectURL(blob) });
 }
@@ -2209,7 +2316,7 @@ async function addPhotos(files) {
   working(t('מיישר ומנקה את הצילום…', 'Straightening and cleaning the photo…'));
   for (let i = 0; i < take.length; i++) {
     if (take.length > 1) working(t('מיישר ומנקה: עמוד ', 'Straightening and cleaning: page ') + (i + 1) + t(' מתוך ', ' of ') + take.length + '…');
-    const page = { file: take[i], corners: null, guess: null, sure: true, quarters: 0, blob: null, url: '', w: 0, h: 0 };
+    const page = { file: take[i], corners: null, near: null, fitted: false, guess: null, sure: true, quarters: 0, blob: null, url: '', w: 0, h: 0 };
     try { await workPhoto(page, null); } catch (e) { if (run !== P.run) return; trouble = e; continue; }
     if (run !== P.run) return;
     P.pages.push(page);
@@ -2220,7 +2327,7 @@ async function addPhotos(files) {
     else showPhotos();
     const unsure = P.pages.slice(from).filter(p => !p.sure).length;
     say((P.pages.length - from === 1 ? t('נוסף עמוד.', 'One page added.') : t('נוספו ', 'Pages added: ') + (P.pages.length - from) + t(' עמודים.', '.'))
-      + (unsure ? t(' בחלק מהעמודים לא זוהו קצות הדף, וכדאי לסמן את הפינות.', ' On some pages the edges were not found, so mark the corners.') : ''));
+      + (unsure ? t(' בחלק מהעמודים קצות הדף לא זוהו בוודאות, וכדאי לסמן את הפינות.', ' On some pages the edges were not found for certain, so mark the corners.') : ''));
   }
   working('');
   if (trouble) photoTrouble(trouble);
@@ -2273,7 +2380,7 @@ function drawPhotos() {
     }
     add('remove', t('הסרה', 'Remove'), () => removePhoto(i));
     li.append(title, img);
-    if (!page.sure) li.append(el('p', 'warn', t('קצות הדף לא זוהו, ולכן כל התמונה נכנסה. אם רואים רקע מסביב לדף, מסמנים את הפינות.', 'The edges of the page were not found, so the whole photo is used. If you can see background around the page, mark the corners.')));
+    if (!page.sure) li.append(el('p', 'warn', t('קצות הדף לא זוהו בוודאות, ולכן התמונה יושרה כמה שאפשר ולא נחתכה. אם רואים רקע מסביב לדף, מסמנים את הפינות.', 'The edges of the page were not found for certain, so the photo was straightened as far as possible and not cropped. If you can see background around the page, mark the corners.')));
     li.append(row); list.append(li);
   });
 }
@@ -2342,6 +2449,8 @@ const corner = { page: null, at: [], drag: -1 };
 const CORNER_NAMES = [t('פינה שמאלית עליונה', 'Top left corner'), t('פינה ימנית עליונה', 'Top right corner'), t('פינה ימנית תחתונה', 'Bottom right corner'), t('פינה שמאלית תחתונה', 'Bottom left corner')];
 const cornerButtons = [...document.querySelectorAll('.corner')];
 
+// A corner that was found just beyond the photo is shown at its edge.
+const inPhoto = q => q.map(p => p.map(v => Math.min(1, Math.max(0, v))));
 async function openCorners(page) {
   const run = P.run;
   working(t('פותח את הצילום…', 'Opening the photo…'));
@@ -2355,7 +2464,7 @@ async function openCorners(page) {
     $('cornerBox').style.setProperty('--ratio', String(box.width / box.height));
     $('cornerBox').style.aspectRatio = box.width + ' / ' + box.height;
     corner.page = page;
-    corner.at = (page.sure ? page.corners : page.guess).map(p => p.slice());
+    corner.at = inPhoto(page.sure ? page.corners : page.guess);
     cornerError('');
     openSheet('cornerSheet');
     drawCorners();
@@ -2444,8 +2553,10 @@ async function saveCorners() {
     cornerError(t('הפינות לא במקום. כל עיגול צריך להיות בפינה אחרת של הדף, לפי הסדר.', 'The corners are not right. Each circle belongs at a different corner of the page, in order.'));
     return;
   }
-  const was = { corners: page.corners, sure: page.sure };
-  Object.assign(page, { corners: at, sure: true });
+  const was = { corners: page.corners, sure: page.sure, fitted: page.fitted };
+  // saved as they were: nothing changes
+  const same = page.sure && at.flat().every((v, i) => Math.abs(v - inPhoto(page.corners).flat()[i]) < 0.0002);
+  if (!same) Object.assign(page, { corners: at, sure: true, fitted: false });
   closeCorners(() => null);
   await redoPhotos([page], () => Object.assign(page, was), 'corners');
 }
@@ -2455,7 +2566,7 @@ async function findCorners() {
   try {
     const got = await scanJob(await photoPixels(page.file), null, 0, null);
     if (run !== P.run || corner.page !== page) return;
-    corner.at = (got.sure ? got.corners : got.guess).map(p => p.slice());
+    corner.at = inPhoto(got.sure ? got.corners : got.guess);
     cornerError(''); drawCorners();
     toast(got.sure ? t('הפינות סומנו.', 'The corners are marked.') : t('הדף לא זוהה בוודאות. בודקים את הפינות ומתקנים לפי הצורך.', 'The page was not found for certain. Check the corners and fix them if needed.'));
   } catch (e) { if (run === P.run) photoTrouble(e); }
@@ -2536,6 +2647,11 @@ $('fillCancel').addEventListener('click', closeFill);
 // The skip link moves focus itself, so the address (which may hold a signing link) is left alone.
 document.querySelector('.skip').addEventListener('click', e => { e.preventDefault(); $('main').focus(); });
 $('padCancel').addEventListener('click', closePad);
+for (const b of $('days').children) b.addEventListener('click', () => pickDays(+b.dataset.days));
+$('moreSave').addEventListener('click', saveMore);
+$('moreCancel').addEventListener('click', closeMore);
+$('noSend').addEventListener('click', sendNo);
+$('noCancel').addEventListener('click', closeNo);
 $('sendShare').addEventListener('click', () => shareLink(sendLink));
 $('sendCopy').addEventListener('click', () => copyText(sendLink));
 $('sendClose').addEventListener('click', closeSend);
@@ -2557,6 +2673,8 @@ document.addEventListener('keydown', e => {
   else if (!$('cornerSheet').hidden) closeCorners();
   else if (!$('sendSheet').hidden) closeSend();
   else if (!$('addSheet').hidden) closeAdd();
+  else if (!$('moreSheet').hidden) closeMore();
+  else if (!$('noSheet').hidden) closeNo();
   else if (!$('whoSheet').hidden) closeWho();
   else if (!$('fillSheet').hidden) closeFill();
   else if (!$('passSheet').hidden) { closePassword(); restart(); }

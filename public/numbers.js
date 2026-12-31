@@ -13,7 +13,7 @@
     from: { none: 'הקלידו את הכתובת או לחצו על קישור באפליקציה', unknown: 'אתר שלא מסר את שמו', other: 'מקורות נוספים' },
     country: { XX: 'לא ידוע', T1: 'רשת Tor' },
     device: { phone: 'טלפון', tablet: 'טאבלט', computer: 'מחשב' },
-    how: { password: 'סיסמה על הקישור', photos: 'מסמך מצילום' },
+    how: { password: 'סיסמה על הקישור', photos: 'מסמך מצילום', message: 'הודעה לחותם', 'days:1': 'תוקף של יום', 'days:3': 'תוקף של 3 ימים', 'days:30': 'תוקף של 30 יום' },
     cookies: { yes: 'אישרו עוגיות', no: 'בחרו בלי עוגיות' },
     page: { '/': 'הדף הראשי', '/verify': 'בדיקת מסמך חתום', '/privacy': 'מדיניות פרטיות', '/terms': 'תנאי שימוש', '/accessibility': 'הצהרת נגישות' },
     people: { 1: 'חותם אחד' },
@@ -105,7 +105,7 @@
       const box = el('div'); box.append(el('dt', '', name), el('dd', '', num(n))); return box;
     }));
     chart(days); table(days);
-    bars($('docs'), [['נשלחו', 'sent'], ['נפתחו אצל מי שחותם', 'opened'], ['נחתמו', 'signed'], ['החתום הגיע לשולח', 'collected'], ['בוטלו על ידי השולח', 'cancelled']].map(([name, k]) => [name, total('doc', k)]));
+    bars($('docs'), [['נשלחו', 'sent'], ['נפתחו אצל מי שחותם', 'opened'], ['נחתמו', 'signed'], ['החתום הגיע לשולח', 'collected'], ['סירבו לחתום', 'declined'], ['בוטלו על ידי השולח', 'cancelled']].map(([name, k]) => [name, total('doc', k)]));
     for (const what of ['from', 'country', 'page', 'device', 'people', 'how', 'cookies']) {
       const list = of(what);
       if (what === 'people') list.sort((a, b) => a[1] - b[1]);

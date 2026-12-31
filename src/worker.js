@@ -7,6 +7,8 @@
      d:<id>  the document waiting to be signed
      s:<id>  the signed document waiting for the sender
      e:<id>  when the signer first opened the document (a time, nothing else)
+   A signer can also decline. Then s:<id> holds an encrypted reason instead of a signed copy, with
+   the mark `no` in its notes, and the document and any signatures already given are removed.
    A document for several people never changes while they sign. Each has a link of their own and
    leaves only their own part, so two people signing at once cannot overwrite each other:
      p:<id>:<i>  the encrypted signature and details of signer number i
@@ -32,9 +34,12 @@
 
 import { count, countPage, numbers, ping } from './counters.js';
 
-const TTL_SECONDS = 7 * 24 * 3600;           // anything left untouched is removed after a week
+const DAY_SECONDS = 24 * 3600;
+const LINK_DAYS = [1, 3, 7, 30], USUAL_DAYS = 7;      // how long a link can work, as the sender chooses
+const COLLECT_SECONDS = 7 * DAY_SECONDS;     // how long a signed copy waits for its sender
 const MAX_BYTES = 12 * 1024 * 1024;          // encrypted upload cap (the store's own limit is 25 MiB)
 const MAX_PART_BYTES = 2 * 1024 * 1024;      // one signer's signature and details
+const MAX_REASON_BYTES = 4096;               // why a signer declined, encrypted
 const MAX_SIGNERS = 6;
 const ID_RE = /^[A-Za-z0-9_-]{22}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;       // also the form of a SHA-256 fingerprint
@@ -56,7 +61,13 @@ function blob(stream) {
   return new Response(stream, { headers: { ...BASE_HEADERS, 'Content-Type': 'application/octet-stream' } });
 }
 const notFound = () => json({ state: 'gone' }, 404);
-const signedAlready = () => json({ state: 'signed' }, 410);
+// The answer about a document that is no longer waiting: it was signed, or a signer declined.
+const finished = who => json({ state: who.meta.no ? 'declined' : 'signed' }, 410);
+
+// When a document's link stops working, and when everything kept for it is gone whatever happens.
+// t: the days chosen for the link, kept only when they are not the usual ones.
+const linkEnd = meta => meta.at + (meta.t || USUAL_DAYS) * DAY_SECONDS * 1000;
+const lastDay = meta => ({ expiration: Math.max(Math.ceil(linkEnd(meta) / 1000) + COLLECT_SECONDS, Math.ceil(Date.now() / 1000) + 3600) });
 
 async function hash(token) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
@@ -102,10 +113,10 @@ async function certificateNumber(id) {
 
 // The first opening is kept as a separate small entry. A new entry can take a minute to be seen
 // everywhere, so the page also carries a note of its own opening, and the earlier of the two counts.
-async function noteOpened(env, unit, at, ctx) {
+async function noteOpened(env, { unit, meta }, at, ctx) {
   if (await env.DOCS.get('e:' + unit)) return;
   count(env, ctx, [['doc', 'opened']]);
-  await env.DOCS.put('e:' + unit, String(at), { expirationTtl: 2 * TTL_SECONDS });
+  await env.DOCS.put('e:' + unit, String(at), lastDay(meta));
 }
 
 // The times for the certificate page, just before it is made. They come back with the signed copy.
@@ -113,7 +124,7 @@ async function noteOpened(env, unit, at, ctx) {
 async function times(request, env, id) {
   const who = await access(request, env, id), keys = await sealKeys(env);
   if (!who || !keys || (who.owner && !who.meta.m)) return notFound();
-  if (who.kind === 's') return signedAlready();
+  if (who.kind === 's') return finished(who);
   if (who.refused) return refusal(who);
   const facts = { n: await certificateNumber(id), c: who.meta.at };
   if (who.owner) {
@@ -183,7 +194,7 @@ async function accessShared(request, env, id, meta, token) {
       else if (meta.m[part] !== h) refused = 'wrong';
     }
   }
-  if (part < 0 || Date.now() > meta.at + TTL_SECONDS * 1000) return null;
+  if (part < 0 || Date.now() > linkEnd(meta)) return null;
   const who = { kind: 'd', meta, part, unit: id + ':' + part };
   if (await peek(env, 'p:' + who.unit)) return { ...who, kind: 's' };
   return refused ? { ...who, refused } : { ...who, signer: true };
@@ -232,30 +243,40 @@ async function tooMany(request, env) {
   return !success;
 }
 
+// How long the sender wants the link to work: {t} for the notes, {} for the usual week, null when not allowed.
+function chosenDays(request) {
+  const given = request.headers.get('X-Days');
+  if (given === null) return {};
+  const t = LINK_DAYS.find(d => String(d) === given);
+  return t ? (t === USUAL_DAYS ? {} : { t }) : null;
+}
+
 // Several signers: a token for each, and with a password a link token for each.
 async function createShared(request, env, signers, ctx) {
   const owner = request.headers.get('X-Owner-Token') || '', given = request.headers.get('X-Link-Tokens');
   const links = given === null ? [] : given.split(','), all = [owner, ...signers, ...links];
   if (signers.length < 2 || signers.length > MAX_SIGNERS || (links.length && links.length !== signers.length)
     || !all.every(x => TOKEN_RE.test(x)) || new Set(all).size !== all.length) return json({ error: 'bad_token' }, 400);
+  const days = chosenDays(request);
+  if (!days) return json({ error: 'bad_days' }, 400);
   const problem = bodyProblem(request);
   if (problem) return problem;
   if (await tooMany(request, env)) return json({ error: 'slow_down' }, 429);
-  const id = newId(), at = Date.now();
-  // Links work for a week. The document stays a week longer, for the sender to collect it.
-  await env.DOCS.put('d:' + id, request.body, {
-    expirationTtl: 2 * TTL_SECONDS,
-    metadata: { m: await Promise.all(signers.map(shortHash)), ...(links.length && { ml: await Promise.all(links.map(shortHash)) }), o: await hash(owner), at },
-  });
-  countSent(request, env, ctx, signers.length, links.length > 0);
-  return json({ id, expires: at + TTL_SECONDS * 1000 }, 201);
+  const id = newId();
+  const meta = { m: await Promise.all(signers.map(shortHash)), ...(links.length && { ml: await Promise.all(links.map(shortHash)) }), o: await hash(owner), at: Date.now(), ...days };
+  // The document stays a week after the links stop working, for the sender to collect it.
+  await env.DOCS.put('d:' + id, request.body, { ...lastDay(meta), metadata: meta });
+  countSent(request, env, ctx, signers.length, links.length > 0, days.t);
+  return json({ id, expires: linkEnd(meta) }, 201);
 }
 
-function countSent(request, env, ctx, people, password) {
+function countSent(request, env, ctx, people, password, days) {
   const how = password ? [['how', 'password']] : [];
   // A password makes a second link for a document that was already counted.
   if (request.headers.get('X-Replaces') === '1') { count(env, ctx, how); return; }
   if (request.headers.get('X-Made-From') === 'photos') how.push(['how', 'photos']);
+  if (request.headers.get('X-Message') === '1') how.push(['how', 'message']);
+  if (days) how.push(['how', 'days:' + days]);
   count(env, ctx, [['doc', 'sent'], ['people', String(people)], ...how]);
 }
 
@@ -266,23 +287,23 @@ async function createDoc(request, env, ctx) {
   if (!TOKEN_RE.test(signer) || !TOKEN_RE.test(owner) || signer === owner) return json({ error: 'bad_token' }, 400);
   const link = request.headers.get('X-Link-Token');      // only for a document with a password
   if (link !== null && (!TOKEN_RE.test(link) || link === signer || link === owner)) return json({ error: 'bad_token' }, 400);
+  const days = chosenDays(request);
+  if (!days) return json({ error: 'bad_days' }, 400);
   const problem = bodyProblem(request);
   if (problem) return problem;
   if (await tooMany(request, env)) return json({ error: 'slow_down' }, 429);
   const id = newId();
-  await env.DOCS.put('d:' + id, request.body, {
-    expirationTtl: TTL_SECONDS,
-    metadata: { s: await hash(signer), o: await hash(owner), at: Date.now(), ...(link && { l: await hash(link) }) },
-  });
-  countSent(request, env, ctx, 1, !!link);
-  return json({ id, expires: Date.now() + TTL_SECONDS * 1000 }, 201);
+  const meta = { s: await hash(signer), o: await hash(owner), at: Date.now(), ...(link && { l: await hash(link) }), ...days };
+  await env.DOCS.put('d:' + id, request.body, { expiration: Math.ceil(linkEnd(meta) / 1000), metadata: meta });
+  countSent(request, env, ctx, 1, !!link, days.t);
+  return json({ id, expires: linkEnd(meta) }, 201);
 }
 
 // The document itself, for whoever holds the link (or the sender).
 async function readDoc(request, env, id, ctx) {
   const who = await access(request, env, id);
   if (!who) return notFound();
-  if (who.kind === 's') return signedAlready();
+  if (who.kind === 's') return finished(who);
   if (who.refused) return refusal(who);
   const value = await env.DOCS.get('d:' + id, { type: 'stream' });
   if (!value) return notFound();
@@ -290,7 +311,7 @@ async function readDoc(request, env, id, ctx) {
   if (who.signer && keys) {
     const at = Date.now();
     res.headers.set('X-Opened', await note(keys, 'opened', who.unit, String(at)));
-    ctx.waitUntil(noteOpened(env, who.unit, at, ctx).catch(e => console.error(e)));
+    ctx.waitUntil(noteOpened(env, who, at, ctx).catch(e => console.error(e)));
   }
   return res;
 }
@@ -300,7 +321,7 @@ async function readDoc(request, env, id, ctx) {
 async function submitSigned(request, env, id, ctx) {
   const who = await access(request, env, id);
   if (!who || (who.owner && !who.meta.m && !who.meta.x)) return notFound();
-  if (who.kind === 's') return signedAlready();
+  if (who.kind === 's') return finished(who);
   if (who.refused) return refusal(who);
   if (who.meta.m) return who.owner ? submitFinal(request, env, id, who.meta, ctx) : submitPart(request, env, who, ctx);
   const problem = bodyProblem(request);
@@ -309,7 +330,7 @@ async function submitSigned(request, env, id, ctx) {
   if (!made) return json({ error: 'bad_times' }, 400);
   if (await tooMany(request, env)) return json({ error: 'slow_down' }, 429);
   await env.DOCS.put('s:' + id, request.body, {
-    expirationTtl: TTL_SECONDS,
+    expirationTtl: COLLECT_SECONDS,
     metadata: { ...who.meta, at: Date.now(), ...(made.seal && { seal: made.seal }) },
   });
   await env.DOCS.delete('d:' + id);
@@ -317,8 +338,33 @@ async function submitSigned(request, env, id, ctx) {
   return json({ state: 'signed', seal: made.seal });
 }
 
-// The end of a shared document's time on the server: two weeks after it was created, whatever happens.
-const sharedEnd = meta => ({ expiration: Math.max(Math.ceil(meta.at / 1000) + 2 * TTL_SECONDS, Math.ceil(Date.now() / 1000) + 3600) });
+// A signer declines, with an encrypted reason (or an encrypted nothing). That ends the document for
+// everyone: it is removed with any signatures already given, and only the answer is kept, for the sender.
+async function decline(request, env, id, ctx) {
+  const who = await access(request, env, id);
+  if (!who || who.owner) return notFound();
+  if (who.kind === 's') return finished(who);
+  if (who.refused) return refusal(who);
+  const problem = bodyProblem(request, MAX_REASON_BYTES);
+  if (problem) return problem;
+  if (await tooMany(request, env)) return json({ error: 'slow_down' }, 429);
+  const { meta } = who, several = meta.m;
+  // Of several signers, all are told, also one who has the document open: x holds the tokens they
+  // use before and after a password. c: how many they are. by: which of them declined.
+  const kept = several ? { o: meta.o, x: [...meta.m, ...(meta.ml || [])], c: several.length, by: who.part } : { s: meta.s, o: meta.o, ...(meta.l && { l: meta.l }) };
+  await env.DOCS.put('s:' + id, request.body, { ...lastDay(meta), metadata: { ...kept, at: Date.now(), no: 1 } });
+  await Promise.all(['d:' + id, ...(several ? partKeys(id, several.length) : ['e:' + id])].map(key => env.DOCS.delete(key)));
+  count(env, ctx, [['doc', 'declined']]);
+  return json({ state: 'declined' });
+}
+
+// The reason, for the sender.
+async function readReason(request, env, id) {
+  const who = await access(request, env, id);
+  if (!who || !who.owner || !who.meta.no) return notFound();
+  const value = await env.DOCS.get('s:' + id, { type: 'stream' });
+  return value ? blob(value) : notFound();
+}
 
 // One of several signers hands in their part. The seal is for the copy that signer keeps, which shows
 // what was signed whatever becomes of the document later. The file itself is not sent.
@@ -329,7 +375,7 @@ async function submitPart(request, env, who, ctx) {
   if (!made) return json({ error: 'bad_times' }, 400);
   if (await tooMany(request, env)) return json({ error: 'slow_down' }, 429);
   const { o = null, s = Date.now() } = made.facts || {};
-  await env.DOCS.put('p:' + who.unit, request.body, { ...sharedEnd(who.meta), metadata: { o, s } });
+  await env.DOCS.put('p:' + who.unit, request.body, { ...lastDay(who.meta), metadata: { o, s } });
   count(env, ctx, [['doc', 'signed']]);
   return json({ state: 'signed', seal: made.seal });
 }
@@ -344,7 +390,7 @@ async function submitFinal(request, env, id, meta, ctx) {
   if (await tooMany(request, env)) return json({ error: 'slow_down' }, 429);
   // x: what is needed to tell the holder of a link that the document was signed, and no more.
   await env.DOCS.put('s:' + id, request.body, {
-    ...sharedEnd(meta), metadata: { o: meta.o, x: meta.ml || meta.m, at: Date.now(), ...(made.seal && { seal: made.seal }) },
+    ...lastDay(meta), metadata: { o: meta.o, x: meta.ml || meta.m, at: Date.now(), ...(made.seal && { seal: made.seal }) },
   });
   await Promise.all(['d:' + id, ...partKeys(id, meta.m.length)].map(key => env.DOCS.delete(key)));
   count(env, ctx, [['doc', 'collected']]);
@@ -365,15 +411,16 @@ async function status(request, env, id) {
   if (!who || !who.owner) return json({ state: 'gone' });
   if (who.kind === 'd' && who.meta.m) {
     const parts = (await readParts(env, id, who.meta)).map(Boolean);
-    const late = Date.now() > who.meta.at + TTL_SECONDS * 1000;
+    const late = Date.now() > linkEnd(who.meta);
     return json({ state: !parts.includes(false) ? 'ready' : late ? 'expired' : 'pending', parts });
   }
+  if (who.meta.no) return json({ state: 'declined', by: who.meta.by });
   return json({ state: who.kind === 's' ? 'signed' : 'pending' });
 }
 
 async function readSigned(request, env, id, ctx) {
   const who = await access(request, env, id);
-  if (!who || !who.owner || who.kind !== 's') return notFound();
+  if (!who || !who.owner || who.kind !== 's' || who.meta.no) return notFound();
   const value = await env.DOCS.get('s:' + id, { type: 'stream' });
   if (!value) return notFound();
   const res = blob(value);
@@ -388,7 +435,7 @@ async function removeDoc(request, env, id, ctx) {
   const who = await access(request, env, id);
   if (!who || !who.owner) return notFound();
   const several = who.meta.m || who.meta.x;
-  await Promise.all(['d:' + id, 's:' + id, ...(several ? partKeys(id, several.length) : ['e:' + id])].map(key => env.DOCS.delete(key)));
+  await Promise.all(['d:' + id, 's:' + id, ...(several ? partKeys(id, who.meta.c || several.length) : ['e:' + id])].map(key => env.DOCS.delete(key)));
   if (who.kind === 'd' && request.headers.get('X-Replaced') !== '1') count(env, ctx, [['doc', 'cancelled']]);
   return json({ state: 'gone' });
 }
@@ -413,13 +460,15 @@ async function api(request, env, path, ctx) {
   if (path === '/api/docs') return method === 'POST' ? createDoc(request, env, ctx) : json({ error: 'method' }, 405);
   const part = /^\/api\/docs\/([^/]+)\/parts\/([0-9])$/.exec(path);
   if (part && ID_RE.test(part[1])) return method === 'GET' ? readPart(request, env, part[1], +part[2]) : json({ error: 'method' }, 405);
-  const m = /^\/api\/docs\/([^/]+)(\/signed|\/status|\/times)?$/.exec(path);
+  const m = /^\/api\/docs\/([^/]+)(\/signed|\/status|\/times|\/decline)?$/.exec(path);
   if (!m || !ID_RE.test(m[1])) return notFound();
   const id = m[1], tail = m[2] || '';
   if (tail === '' && method === 'GET') return readDoc(request, env, id, ctx);
   if (tail === '' && method === 'DELETE') return removeDoc(request, env, id, ctx);
   if (tail === '/signed' && method === 'POST') return submitSigned(request, env, id, ctx);
   if (tail === '/signed' && method === 'GET') return readSigned(request, env, id, ctx);
+  if (tail === '/decline' && method === 'POST') return decline(request, env, id, ctx);
+  if (tail === '/decline' && method === 'GET') return readReason(request, env, id);
   if (tail === '/times' && method === 'GET') return times(request, env, id);
   if (tail === '/status' && method === 'GET') return status(request, env, id);
   return json({ error: 'method' }, 405);
