@@ -26,17 +26,42 @@
 <header class="top" id="top">
   <div class="row">
     <h1><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>Sign a document</span></h1>
+    <nav id="places" aria-label="Navigation" hidden>
+      <a href="/en/" id="goHome" aria-current="page">Home</a>
+      <a href="#my" id="goMy">My documents<span class="count" id="myCount" aria-hidden="true" hidden></span><span class="sr-only" id="myCountText"></span></a>
+    </nav>
     <div class="tools">
       <a class="btn small lang" id="lang" href="/" lang="he" hreflang="he">עברית</a>
       <button class="btn small" id="restart" hidden>New document</button>
     </div>
   </div>
+  <ol id="steps" role="list" aria-label="Steps" hidden></ol>
   <div class="hint-row">
     <p id="hint" tabindex="-1" hidden></p>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
+  <div id="my" hidden>
+    <div class="sent-head">
+      <h2 id="sentTitle" tabindex="-1">My documents</h2>
+      <div class="sent-do">
+        <button class="btn small primary" id="sentNew">New document</button>
+        <button class="btn small quiet" id="sentRefresh" hidden>Refresh</button>
+      </div>
+    </div>
+    <section id="sent" aria-labelledby="sentTitle" hidden>
+      <ul id="sentList" role="list"></ul>
+      <button class="btn small quiet" id="sentMoreRows" aria-expanded="false" aria-controls="sentList" hidden></button>
+      <p class="fine">This list is kept only in this browser. It updates by itself, sometimes only after about a minute. You collect the signed document here, on the device that created the link.</p>
+      <p class="fine" id="moved" hidden>The site has moved to <a href="https://easysignlink.com/en/">easysignlink.com</a>. The documents in this list stay here. Send new documents from there.</p>
+    </section>
+    <div id="myEmpty" hidden>
+      <p class="big">No documents here yet</p>
+      <p>After you send a document for signature it appears here: you see whether it was signed, and download the signed copy. The list is kept only in the browser and on the device the document was sent from.</p>
+    </div>
+  </div>
+
   <div id="home">
     <section class="hero" aria-labelledby="homeTitle">
       <div class="hero-in">
@@ -83,16 +108,6 @@
       </div>
     </section>
 
-    <section id="sent" aria-labelledby="sentTitle" hidden>
-      <div class="sent-head">
-        <h3 id="sentTitle">Documents I sent</h3>
-        <button class="btn small" id="sentRefresh">Refresh</button>
-      </div>
-      <ul id="sentList"></ul>
-      <p class="fine">This list is kept only in this browser. You collect the signed document here, on the device that created the link.</p>
-      <p class="fine" id="moved" hidden>The site has moved to <a href="https://easysignlink.com/en/">easysignlink.com</a>. The documents in this list stay here. Send new documents from there.</p>
-    </section>
-
     <section class="steps" aria-labelledby="stepsTitle">
       <h3 id="stepsTitle">How it works</h3>
       <ol role="list">
@@ -105,7 +120,7 @@
             <path d="M196 146l0 36 9-8 7 15 8-4-7-14h12z" fill="#10184a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
           </svg>
           <strong>Mark where to sign</strong>
-          <span>Tap the document where the signature should go. You can also add a date, a name, an ID number, text and tick boxes.</span>
+          <span>Choose who is signing, then tap the document where the signature should go. You can also add a date, a name, an ID number, text and tick boxes.</span>
         </li>
         <li>
           <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
@@ -125,7 +140,7 @@
             <circle cx="236" cy="50" r="27" fill="#ff6b47"/><path d="M223 51l9 9 17-19" fill="none" stroke="#10184a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <strong>Get it back signed</strong>
-          <span>They sign with a finger, a mouse or by typing their name, and the signed document appears here.</span>
+          <span>They sign with a finger, a mouse or by typing their name, and the signed document waits for you under “My documents”, ready to download.</span>
         </li>
       </ol>
     </section>
@@ -147,7 +162,7 @@
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M9 13h30M19 13V8h10v5M13 13l2 28h18l2-28M21 21v12M27 21v12"/></svg>
             <strong>After signing</strong>
-            <span>The copy waiting to be signed is deleted after signing, and the signed copy is deleted after it is downloaded. Anything left is deleted by itself, a week after the link’s time limit at most.</span>
+            <span>The copy waiting to be signed is deleted after signing, and the signed copy is deleted after you download it and confirm the deletion. Anything left is deleted by itself, a week after the link’s time limit at most.</span>
           </li>
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5l15 6v12c0 10-6 16-15 20-9-4-15-10-15-20V11z"/><path d="M17 24l5 5 9-10"/></svg>
@@ -181,9 +196,29 @@
   </section>
 
   <section id="work" aria-label="Document" hidden>
+    <div id="sentOk" role="group" aria-labelledby="sentOkTitle" hidden>
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24"/><path d="M14 25l7 7 14-16"/></svg>
+      <h2 id="sentOkTitle" tabindex="-1"></h2>
+      <p id="sentOkText"></p>
+      <p class="fine" id="sentOkSeal" hidden>The last page of the copy is a signature certificate.</p>
+      <div class="actions">
+        <button class="btn" id="sentSave">Download a copy</button>
+        <button class="btn" id="sentShare" hidden>Share a copy</button>
+      </div>
+      <button class="btn quiet" id="sentMore"></button>
+    </div>
     <div id="note" role="group" aria-labelledby="noteTitle" hidden>
       <h2 id="noteTitle">Message from the sender</h2>
       <p id="noteText" dir="auto"></p>
+    </div>
+    <div id="choice" role="group" aria-labelledby="choiceTitle" hidden>
+      <h2 id="choiceTitle">Who is signing?</h2>
+      <div class="modes">
+        <button class="btn small" data-who="one" aria-pressed="true">One person</button>
+        <button class="btn small" data-who="many" aria-pressed="false">Several people</button>
+        <button class="btn small" data-who="me" aria-pressed="false">Me</button>
+      </div>
+      <p id="choiceWho" hidden><span id="choiceNames" dir="auto"></span> <button class="btn small quiet" id="choiceEdit">Edit names</button></p>
     </div>
     <div id="pages" dir="ltr"></div>
   </section>
@@ -207,6 +242,7 @@
 
 <footer class="site" id="siteFooter">
   <nav class="legal" aria-label="About this site">
+    <a href="#my" id="footMy">My documents</a>
     <a href="/en/verify">Check a signed document</a>
     <a href="/en/privacy">Privacy policy</a>
     <a href="/en/terms">Terms of use</a>
@@ -216,6 +252,7 @@
 
 <div class="sheet" id="padSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="padTitle" tabindex="-1">
+    <p class="step-of" id="padStep">Step 2 of 3</p>
     <h2 id="padTitle">Your signature</h2>
     <div class="modes" role="group" aria-label="How to sign">
       <button class="btn small" id="padModeDraw" aria-pressed="true">Draw</button>
@@ -231,7 +268,7 @@
       <div id="padTyped"><img id="padTypedImg" alt="" hidden></div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="padOk">Confirm</button>
+      <button class="btn primary" id="padOk">Continue</button>
       <button class="btn" id="padClear">Clear</button>
       <button class="btn" id="padCancel">Cancel</button>
     </div>
@@ -294,6 +331,7 @@
 
 <div class="sheet" id="fillSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="fillTitle" aria-describedby="fillText" tabindex="-1">
+    <p class="step-of" id="fillStep" hidden>Step 2 of 3</p>
     <h2 id="fillTitle">Details to fill in</h2>
     <p id="fillText">They go into the places marked in the document.</p>
     <div id="fillList"></div>
@@ -306,7 +344,7 @@
 
 <div class="sheet" id="moreSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="moreTitle" tabindex="-1">
-    <h2 id="moreTitle">Message and time limit</h2>
+    <h2 id="moreTitle">Options</h2>
     <label for="moreNote">Message to the signer (optional)</label>
     <textarea class="field" id="moreNote" rows="4" maxlength="500" dir="auto" aria-describedby="moreHelp"></textarea>
     <p class="fine" id="moreHelp">Up to 500 characters. The message is encrypted with the document and shown only to whoever opens the link. It does not stay in the signed document.</p>
@@ -318,9 +356,24 @@
       <button class="btn small" data-days="30" aria-pressed="false">30 days</button>
     </div>
     <p class="fine" id="daysHelp">After that it can no longer be signed, and the document is deleted from the server.</p>
+    <label for="morePass" class="label">Password for opening the document (optional)</label>
+    <input class="field" id="morePass" type="text" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="morePassHelp morePassError">
+    <p id="morePassError" class="pass-error" hidden></p>
+    <p class="fine" id="morePassHelp">At least 8 characters, such as two words and a number. Send it separately from the link. It is not kept on this site and cannot be recovered.</p>
     <div class="actions">
       <button class="btn primary" id="moreSave">OK</button>
       <button class="btn" id="moreCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="leaveSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="leaveTitle" aria-describedby="leaveText" tabindex="-1">
+    <h2 id="leaveTitle">Leave this document?</h2>
+    <p id="leaveText"></p>
+    <div class="actions">
+      <button class="btn primary" id="leaveStay">Stay here</button>
+      <button class="btn" id="leaveGo"></button>
     </div>
   </div>
 </div>
@@ -341,30 +394,37 @@
 
 <div class="sheet" id="sendSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sendTitle" aria-describedby="sendText" tabindex="-1">
+    <p class="step-of" id="sendStep">Step 2 of 3</p>
     <h2 id="sendTitle">Your link is ready</h2>
-    <p id="sendText">Send the link to the person who needs to sign. Once they have signed, the document appears here under “Documents I sent”.</p>
-    <label for="linkText" class="sr-only">Link to send</label>
-    <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
+    <p id="sendText">Send the link to the person who needs to sign. Once they have signed, the document appears here under “My documents”.</p>
+    <div id="ways" class="ways">
+      <button class="btn way primary" id="sendShare"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span class="txt"><strong>Send in a message</strong> <small>WhatsApp, email or text</small></span></button>
+      <button class="btn way" id="sendCopy"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 9h11v11H9zM15 9V4H4v11h5"/></svg><span class="txt"><strong>Copy the link</strong> <small>Paste it wherever you like</small></span></button>
+      <button class="btn way" id="sendCode"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg><span class="txt"><strong>Scan with a phone</strong> <small>When the signer is next to you</small></span></button>
+    </div>
     <ul id="linkList" role="list" hidden></ul>
     <p class="fine"><span id="until"></span><span id="anyone">Anyone who has it can open the document and sign it.</span></p>
-    <button class="btn" id="passOpen" aria-expanded="false" aria-controls="passBox">Protect with a password</button>
-    <div id="passBox" hidden>
-      <label for="passNew">Password for opening the document (at least 8 characters)</label>
-      <div class="field-row">
-        <input class="field" id="passNew" type="text" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passHelp">
-        <button class="btn" id="passSet">Turn on</button>
-      </div>
-      <p class="fine" id="passHelp">Turning on the password replaces the link. If you already sent it, send the new one. A good password: two words and a number, not a date or a phone number.</p>
-    </div>
     <p id="passDone" class="pass-done" tabindex="-1" hidden>This link has a password: <strong id="passShown" dir="auto"></strong><br>Send it separately from the link, for example by phone. It is not kept on this site and cannot be recovered.</p>
-    <p id="oldNote" class="warn" hidden>The earlier link, without the password, still works. You can cancel it under “Documents I sent”.</p>
+    <p id="oldNote" class="warn" hidden>The earlier link, without the password, still works. You can cancel it under “My documents”.</p>
     <p id="linkNote" class="warn" hidden>This is a local link. It will work for other people only once the site is online.</p>
     <p id="keepNote" class="warn" hidden>This browser does not keep data, so the signed document will not come back here. The signer can save a copy and send it to you.</p>
+    <button class="btn quiet" id="sendMore" aria-expanded="false" aria-controls="sendMoreBox"></button>
+    <div id="sendMoreBox" hidden>
+      <div id="linkBox">
+        <label for="linkText">Link to send</label>
+        <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
+      </div>
+      <div id="passBox">
+        <label for="passNew">Password for opening the document (at least 8 characters)</label>
+        <div class="field-row">
+          <input class="field" id="passNew" type="text" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passHelp">
+          <button class="btn" id="passSet">Turn on</button>
+        </div>
+        <p class="fine" id="passHelp">Turning on the password replaces the link. If you already sent it, send the new one. A good password: two words and a number, not a date or a phone number.</p>
+      </div>
+    </div>
     <div class="actions">
-      <button class="btn primary" id="sendShare">Share link</button>
-      <button class="btn" id="sendCopy">Copy link</button>
-      <button class="btn" id="sendCode">Show QR code</button>
-      <button class="btn" id="sendClose">Done</button>
+      <button class="btn" id="sendClose">I’m done</button>
     </div>
   </div>
 </div>
@@ -379,7 +439,7 @@
     <p id="codeState"></p>
     <p class="fine" id="codeCare">Anyone who scans or photographs the code can open the link, just like someone who received it in a message.</p>
     <div class="actions">
-      <button class="btn primary" id="codeOpen" hidden>Open and download</button>
+      <button class="btn primary" id="codeOpen" hidden>Open the signed document</button>
       <button class="btn primary" id="codeNext" hidden></button>
       <button class="btn" id="codeClose">Close</button>
     </div>

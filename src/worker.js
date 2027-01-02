@@ -37,6 +37,9 @@ import { count, countPage, numbers, ping } from './counters.js';
 const DAY_SECONDS = 24 * 3600;
 const LINK_DAYS = [1, 3, 7, 30], USUAL_DAYS = 7;      // how long a link can work, as the sender chooses
 const COLLECT_SECONDS = 7 * DAY_SECONDS;     // how long a signed copy waits for its sender
+// The store remembers each answer where it was asked, also "there is no such entry", for a minute unless told
+// otherwise. 30 seconds is the least it allows: the sender sees a signature that much sooner.
+const FRESH = { type: 'stream', cacheTtl: 30 };
 const MAX_BYTES = 12 * 1024 * 1024;          // encrypted upload cap (the store's own limit is 25 MiB)
 const MAX_PART_BYTES = 2 * 1024 * 1024;      // one signer's signature and details
 const MAX_REASON_BYTES = 4096;               // why a signer declined, encrypted
@@ -170,7 +173,7 @@ function newId() {
 
 // Reads an entry's access hashes without reading its content.
 async function peek(env, key) {
-  const { value, metadata } = await env.DOCS.getWithMetadata(key, { type: 'stream' });
+  const { value, metadata } = await env.DOCS.getWithMetadata(key, FRESH);
   if (value) await value.cancel();
   return value && metadata ? metadata : null;
 }
@@ -305,7 +308,7 @@ async function readDoc(request, env, id, ctx) {
   if (!who) return notFound();
   if (who.kind === 's') return finished(who);
   if (who.refused) return refusal(who);
-  const value = await env.DOCS.get('d:' + id, { type: 'stream' });
+  const value = await env.DOCS.get('d:' + id, FRESH);
   if (!value) return notFound();
   const res = blob(value), keys = await sealKeys(env);
   if (who.signer && keys) {
@@ -362,7 +365,7 @@ async function decline(request, env, id, ctx) {
 async function readReason(request, env, id) {
   const who = await access(request, env, id);
   if (!who || !who.owner || !who.meta.no) return notFound();
-  const value = await env.DOCS.get('s:' + id, { type: 'stream' });
+  const value = await env.DOCS.get('s:' + id, FRESH);
   return value ? blob(value) : notFound();
 }
 
@@ -402,7 +405,7 @@ const partKeys = (id, count) => Array.from({ length: count }, (_, i) => ['p:' + 
 async function readPart(request, env, id, i) {
   const who = await access(request, env, id);
   if (!who || !who.owner || !who.meta.m || i >= who.meta.m.length) return notFound();
-  const value = await env.DOCS.get('p:' + id + ':' + i, { type: 'stream' });
+  const value = await env.DOCS.get('p:' + id + ':' + i, FRESH);
   return value ? blob(value) : notFound();
 }
 
@@ -421,7 +424,7 @@ async function status(request, env, id) {
 async function readSigned(request, env, id, ctx) {
   const who = await access(request, env, id);
   if (!who || !who.owner || who.kind !== 's' || who.meta.no) return notFound();
-  const value = await env.DOCS.get('s:' + id, { type: 'stream' });
+  const value = await env.DOCS.get('s:' + id, FRESH);
   if (!value) return notFound();
   const res = blob(value);
   if (who.meta.seal) res.headers.set('X-Seal', who.meta.seal);

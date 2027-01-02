@@ -39,7 +39,7 @@ const S = {
   part: null,      // on the signer's side, which of several signers this is
   filled: [],      // [{p, k, l, v}] what was filled in a finished document, for screen readers
   ready: false,    // true once the signer has filled in the fields
-  mode: 'home',    // home | scan | prepare | sign | done
+  mode: 'home',    // home | scan | prepare | sign | done | view
   locked: false,   // true when the spots came with the file (the signer cannot move them)
   sig: null,       // {url, w, h} the drawn signature as a PNG data URL
   out: null,       // {bytes, name} the signed file, ready to save
@@ -48,7 +48,11 @@ const S = {
   seal: '',        // for a signed document: 'ok' when it carries the site's seal, 'bad' when the seal was wrong
   note: '',        // a message from the sender to the signer, inside the encrypted file
   days: 7,         // how long the link will work, as the sender chose
-  saved: false,    // the sender already downloaded that copy in this view
+  saved: false,    // the finished file was already downloaded or shared in this view
+  me: false,       // whoever opened the document signs it, here, and nothing is sent
+  kept: [],        // the names of several signers, put aside while one person is chosen
+  pass: '',        // a password the sender chose before the link is made
+  told: false,     // the sender was already told how to add another signature
 };
 
 /* ---------- small UI helpers ---------- */
@@ -66,7 +70,7 @@ function say(text) {
   setTimeout(() => { live.textContent = text; }, 60);
 }
 
-const SHEETS = ['padSheet', 'sendSheet', 'passSheet', 'addSheet', 'fillSheet', 'whoSheet', 'cornerSheet', 'moreSheet', 'noSheet', 'codeSheet'];
+const SHEETS = ['padSheet', 'sendSheet', 'passSheet', 'addSheet', 'fillSheet', 'whoSheet', 'cornerSheet', 'moreSheet', 'noSheet', 'codeSheet', 'leaveSheet'];
 
 // While a dialog or the "working" screen is up, the rest of the page takes no keyboard or
 // screen-reader focus.
@@ -109,6 +113,7 @@ function busy(text) {
 // Dialogs: focus goes in when one opens and back to where it was when it closes.
 let sheetFrom = null;
 function openSheet(id, target) {
+  staleToast();
   sheetFrom = document.activeElement;
   $(id).hidden = false;
   shield();
@@ -126,6 +131,8 @@ function toast(text) {
   clearTimeout(toastTimer);
   box.textContent = '';
   box.append(el('span', '', text));
+  const top = SHEETS.some(id => !$(id).hidden) ? 0 : $('top').getBoundingClientRect().bottom;
+  box.style.setProperty('--from', Math.max(14, Math.min(top + 10, innerHeight / 2)) + 'px');
   box.hidden = false;
   say(text);
   // Chosen in the accessibility menu: a message stays on screen until it is closed.
@@ -136,13 +143,15 @@ function toast(text) {
     box.append(shut);
   } else toastTimer = setTimeout(hideToast, 6000);
 }
+// What it said belongs to the screen before. Someone who chose to close messages by hand still does.
+function staleToast() { if (!$('toast').hidden && !$('toast').querySelector('button')) hideToast(); }
 function hideToast() {
   clearTimeout(toastTimer);
   const box = $('toast'), inside = box.contains(document.activeElement);
   box.hidden = true;
   if (!inside) return;
   const dialog = document.querySelector('.sheet:not([hidden]) .panel');
-  moveFocus(dialog || (S.mode === 'home' ? $('homeTitle') : firstAction()));
+  moveFocus(dialog || (S.mode === 'home' ? placeTitle() : firstAction()));
 }
 function baseName(name) {
   return (name || t('מסמך', 'Document')).replace(/\.pdf$/i, '').replace(/ - (לחתימה|חתום|signed)$/, '');
@@ -232,7 +241,7 @@ function writeSpots(lib, spots) {
   const info = infoDict(lib, true);
   const key = PDFLib.PDFName.of(MARK_KEY);
   if (spots && spots.length) {
-    const data = { v: 1, g: EN ? 'en' : 'he', ...(S.who.length && { who: S.who }), ...(S.note && { note: S.note }), spots: spots.map(s => ({ p: s.p, x: round4(s.x), y: round4(s.y), w: round4(s.w), h: round4(s.h), k: s.k, ...(s.l && { l: s.l }), ...(s.o && { o: 1 }), ...(s.n && { n: s.n }) })) };
+    const data = { v: 1, g: EN ? 'en' : 'he', ...(S.who.length && { who: S.who }), ...(S.note && { note: S.note }), spots: spots.map(s => ({ p: s.p, x: round4(s.x), y: round4(s.y), w: round4(s.w), h: round4(s.h), k: s.k, ...(s.l && { l: s.l }), ...(s.o && { o: 1 }), ...(S.who.length && s.n && { n: s.n }) })) };
     info.set(key, PDFLib.PDFHexString.fromText(JSON.stringify(data)));
   } else {
     info.delete(key);
@@ -304,8 +313,8 @@ async function showDocument(bytes, name, from) {
   try {
     const lib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
     spots = readSpots(lib);
-    if (from.link && from.link.part != null) who = readWho(lib);
-    if (from.link) note = readMessage(lib);
+    if (from.watch || (from.link && from.link.part != null)) who = readWho(lib);
+    if (from.watch || from.link) note = readMessage(lib);
     if (from.collect) filled = readFilled(lib);
   } catch (e) {
     bytes = await rasterize(bytes);
@@ -313,37 +322,84 @@ async function showDocument(bytes, name, from) {
   }
   const doc = await pdfjsLib.getDocument(docParams(bytes)).promise;
   if (S.doc) S.doc.destroy();
-  Object.assign(S, { bytes, name, doc, spots, filled, who, cur: 0, part: who.length ? from.link.part : null, ready: false, locked: spots.length > 0, sig: null, out: null,
-    link: from.link || null, collect: from.collect || null, seal: from.seal || '', note, days: USUAL_DAYS, saved: false });
+  Object.assign(S, { bytes, name, doc, spots, filled, who, cur: 0, part: who.length && from.link ? from.link.part : null, ready: false, locked: spots.length > 0, sig: null, out: null,
+    link: from.link || null, collect: from.collect || null, watch: from.watch || null, seal: from.seal || '', note, days: USUAL_DAYS, saved: false, me: false, kept: [], pass: '', told: false });
   if (S.collect) { S.mode = 'done'; S.out = { bytes, name }; }
+  else if (S.watch) S.mode = 'view';
   else S.mode = S.locked || S.link ? 'sign' : 'prepare';
   if (!from.photos) dropPhotos();
-  $('home').hidden = $('scan').hidden = true; $('work').hidden = false; $('restart').hidden = false;
+  $('home').hidden = $('my').hidden = $('scan').hidden = true; $('work').hidden = false; $('restart').hidden = false;
+  document.title = TITLE;
+  holdBack();
   await buildPages(doc);
   drawSpots();
-  // A message from the sender is above the document, so then the page starts at the top.
-  if (S.mode === 'sign' && S.spots.length && !S.note) scrollToSpot(signSpots()[0] || S.spots.find(mine) || S.spots[0]); else window.scrollTo(0, 0);
+  // From a link the first step is to read, so the document starts at its top.
+  if (S.mode === 'sign' && S.spots.length && !S.link) scrollToSpot(signSpots()[0] || S.spots.find(mine) || S.spots[0]); else window.scrollTo(0, 0);
   moveFocus($('hint'));
   if (converted) toast(t('המסמך מוגן מפני עריכה, ולכן הדפים הומרו לתמונות.', 'This document is protected against editing, so its pages were turned into images.'));
 }
 
-// Back to the start screen, optionally with a message (for a link that cannot be opened).
+/* Without a document open the page is one of two places: the home page, which explains and starts a document,
+   and "My documents" (#my), where the sent ones are looked after. */
+let here = 'home';
+const TITLE = document.title;
+const placeTitle = () => (here === 'my' ? $('sentTitle') : $('homeTitle'));
+function showPlace(to) {
+  here = to;
+  $('home').hidden = to !== 'home'; $('my').hidden = to !== 'my';
+  for (const [id, at] of [['goHome', 'home'], ['goMy', 'my']]) { if (at === to) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); }
+  document.title = to === 'my' ? t('המסמכים שלי - חתימה על מסמך', 'My documents - Sign a document') : TITLE;
+}
+// The two places are offered only without a document open, and a first visit has only one.
+function showPlaces() { $('places').hidden = S.mode !== 'home' || (here === 'home' && !loadSent().length); $('footMy').hidden = S.mode !== 'home'; }
+/* An open document gets a step of its own in the browser's history, so Back returns here instead of leaving the
+   site with the work. open: the step of an open document. spare: one that was left, and is used again. */
+function holdBack(again) {
+  if (S.link) return;      // a signing link has its own address, and route() takes care of it
+  const now = history.state || {};
+  if (again || !(now.open || now.spare)) history.pushState({ open: 1 }, '', location.href);
+  else if (!now.open) history.replaceState({ open: 1 }, '', location.href);
+}
+window.addEventListener('popstate', () => {
+  if (S.mode === 'home' || S.link || location.hash.startsWith('#d=') || (history.state && history.state.open)) return;
+  const sheet = SHEETS.some(id => !$(id).hidden);
+  if (sheet || !$('busy').hidden) {      // Back closes a window, the way Escape does
+    holdBack(true);
+    if (sheet) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    return;
+  }
+  if (losing()) holdBack(true);
+  leave();
+});
+function goTo(to) {
+  const hash = to === 'my' ? '#my' : '';
+  if (location.hash !== hash) history.pushState(null, '', location.pathname + location.search + hash);
+  showPlace(to);
+  updateChrome(); renderSent();
+  window.scrollTo(0, 0);
+  moveFocus(placeTitle());
+}
+
+// Back to where there is no document open, optionally with a message (for a link that cannot be opened).
+// A document that came from "My documents" goes back there.
 function restart(notice) {
+  const to = typeof notice !== 'string' && (S.collect || S.watch || ownLink()) ? 'my' : 'home';
   if (S.doc) S.doc.destroy();
   if (pageWatcher) pageWatcher.disconnect();
   Object.assign(S, { bytes: null, name: '', doc: null, spots: [], filled: [], who: [], cur: 0, part: null, ready: false, mode: 'home', locked: false, sig: null, out: null,
-    link: null, collect: null, seal: '', note: '', days: USUAL_DAYS, saved: false });
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    link: null, collect: null, watch: null, seal: '', note: '', days: USUAL_DAYS, saved: false, me: false, kept: [], pass: '', told: false });
+  history.replaceState(history.state && (history.state.open || history.state.spare) ? { spare: 1 } : null, '', location.pathname + location.search + (to === 'my' ? '#my' : ''));
   const box = $('notice');
   box.textContent = typeof notice === 'string' ? notice : '';
   box.hidden = !box.textContent;
   $('pages').textContent = '';
   dropPhotos();
-  $('work').hidden = $('scan').hidden = true; $('home').hidden = false; $('restart').hidden = true;
+  $('work').hidden = $('scan').hidden = true; $('restart').hidden = true;
+  showPlace(to);
   updateChrome();
   renderSent();
   window.scrollTo(0, 0);
-  moveFocus(box.hidden ? $('homeTitle') : box);
+  moveFocus(box.hidden ? placeTitle() : box);
 }
 
 /* ---------- showing the pages ---------- */
@@ -479,12 +535,24 @@ function drawSpots(focusIndex) {
   const active = document.activeElement && document.activeElement.closest && document.activeElement.closest('.spot');
   let keep = focusIndex != null ? focusIndex : (active ? +active.dataset.i : -1);
   document.querySelectorAll('.layer').forEach(l => { l.textContent = ''; });
-  if (S.mode === 'prepare' || S.mode === 'sign') {
+  if (S.mode === 'prepare' || S.mode === 'sign' || S.mode === 'view') {
     const own = S.spots.filter(mine), n = own.length;
     S.spots.forEach((s, i) => {
       const wrap = pageWrap(s.p);
       if (!wrap) return;
       const box = el('div', 'spot');
+      if (S.mode === 'view') {
+        // The sender looks at a document that waits: the places are shown, and nothing can be moved or filled in.
+        const of = labelOf(s) + (S.who.length ? ' · ' + (S.who[s.n] || '') : '');
+        box.classList.toggle('field-spot', !isSign(s)); box.classList.toggle('tiny', s.k === 'check');
+        if (S.who.length) box.classList.add('by' + s.n);
+        place(box, s);
+        box.setAttribute('role', 'img'); box.setAttribute('aria-label', of + t(', בעמוד ', ', on page ') + (s.p + 1));
+        const text = el('span', '', s.k === 'check' ? 'V' : of); text.dir = 'auto';
+        box.append(text);
+        wrap.querySelector('.layer').append(box);
+        return;
+      }
       if (!mine(s)) {
         // Another signer's place: shown, so the document makes sense, but there is nothing to do there.
         const of = labelOf(s) + ' · ' + (S.who[s.n] || '');
@@ -553,6 +621,7 @@ function drawSpots(focusIndex) {
             if (e.shiftKey) { s.w = clamp(s.w + dx, kindOf(s).min, 1 - s.x); s.h = clamp(s.h + dy, MIN_H, 1 - s.y); }
             else { s.x = clamp(s.x + dx, 0, 1 - s.w); s.y = clamp(s.y + dy, 0, 1 - s.h); }
             place(box, s);
+            if (s.loose) { s.loose = false; updateChrome(); }
             tellSpot(s, e.shiftKey);
           } else if (e.key === 'Enter' && canName(s)) {
             e.preventDefault();
@@ -606,7 +675,7 @@ function bindDrag(box, grip, s, wrap) {
   };
   const move = e => {
     if (!start) return;
-    if (Math.hypot(e.clientX - start.px, e.clientY - start.py) > 4) box._moved = true;
+    if (Math.hypot(e.clientX - start.px, e.clientY - start.py) > 4) { box._moved = true; if (s.loose) start.settled = true; s.loose = false; }
     const dx = (e.clientX - start.px) / start.rw, dy = (e.clientY - start.py) / start.rh;
     if (start.resize) {
       s.w = clamp(start.w + dx, kindOf(s).min, 1 - s.x);
@@ -617,7 +686,7 @@ function bindDrag(box, grip, s, wrap) {
     }
     place(box, s);
   };
-  const up = () => { start = null; };
+  const up = () => { const settled = start && start.settled; start = null; if (settled) updateChrome(); };
   box.addEventListener('pointerdown', e => down(e, false));
   grip.addEventListener('pointerdown', e => down(e, true));
   for (const t of [box, grip]) {
@@ -641,12 +710,26 @@ function addSpot(wrap, clientX, clientY, more) {
   return S.spots.length - 1;
 }
 
-// A tap on an empty part of a page adds a signature spot there.
+// A tap on a page puts the signature there: a new spot when there is none yet, or one that was added
+// from a button and not placed. Once there is a placed one, a tap adds nothing: people tap a page for other reasons too.
 $('pages').addEventListener('click', e => {
   if (S.mode !== 'prepare' || e.target.closest('.spot')) return;
   const wrap = e.target.closest('.page');
   if (!wrap) return;
-  addSpot(wrap, e.clientX, e.clientY);
+  staleToast();
+  const own = S.spots.filter(s => isSign(s) && (!S.who.length || s.n === S.cur)), loose = own.filter(s => s.loose).pop();
+  if (loose) {
+    const r = wrap.getBoundingClientRect();
+    loose.p = +wrap.dataset.p; loose.loose = false;
+    loose.x = clamp((e.clientX - r.left) / r.width - loose.w / 2, 0, 1 - loose.w);
+    loose.y = clamp((e.clientY - r.top) / r.height - loose.h / 2, 0, 1 - loose.h);
+    say(t('מקום החתימה הועבר לכאן.', 'The signature spot moved here.'));
+  } else if (!own.length) addSpot(wrap, e.clientX, e.clientY);
+  else {
+    if (!S.told) toast(t('כדי להוסיף עוד חתימה בוחרים "חתימה" בסרגל שלמטה.', 'To add another signature, choose “Signature” in the bar below.'));
+    S.told = true;
+    return;
+  }
   drawSpots();
 });
 
@@ -665,7 +748,10 @@ function clearOfOthers(i) {
 // The same without a pointer: the button puts a spot in the middle of the page that is on
 // screen, and the arrow keys take it from there.
 function addSpotFromButton(more) {
-  if (S.mode !== 'prepare') return;
+  const i = S.mode === 'prepare' ? spotInView(more) : -1;
+  if (i >= 0) showNew(i);
+}
+function spotInView(more) {
   const top = Math.max(0, $('top').getBoundingClientRect().bottom);
   const bottom = $('dock').hidden ? innerHeight : Math.min(innerHeight, $('dock').getBoundingClientRect().top);
   const middle = (top + bottom) / 2;
@@ -687,11 +773,12 @@ function addSpotFromButton(more) {
     best = near;
     const r = best.getBoundingClientRect();
     y = Math.min(Math.max(middle, r.top + r.height * .15), r.bottom - r.height * .15);
-  } else return;
+  } else return -1;
   const r = best.getBoundingClientRect();
   const i = addSpot(best, r.left + r.width / 2, y, more);
+  if (isSign(S.spots[i])) S.spots[i].loose = true;      // not in its place yet
   clearOfOthers(i);
-  showNew(i);
+  return i;
 }
 function showNew(i) {
   const s = S.spots[i];
@@ -788,32 +875,26 @@ function closeAdd() {
 // The row above the field bar: whose places are being marked now.
 function drawWho() {
   const row = $('who');
-  row.hidden = S.mode !== 'prepare';
+  row.hidden = S.mode !== 'prepare' || !S.who.length;
   $('tools').className = S.who.length ? 'by' + S.cur : '';      // the tools take the colour of the signer they add for
   if (row.hidden) return;
   const held = row.contains(document.activeElement) ? document.activeElement.dataset.n : null;
   const old = row.querySelector('.chips'), scrolled = old ? old.scrollLeft : 0;
   row.textContent = '';
-  if (S.who.length) {
-    const label = el('p', '', t('מסמנים עכשיו עבור', 'Marking for'));
-    label.id = 'whoLabel';
-    const group = el('div', 'chips');
-    group.setAttribute('role', 'group'); group.setAttribute('aria-labelledby', 'whoLabel');
-    S.who.forEach((name, n) => {
-      const b = el('button', 'btn small chip by' + n), text = el('span', '', name);
-      text.dir = 'auto';
-      b.type = 'button'; b.dataset.n = String(n); b.append(text);
-      b.setAttribute('aria-pressed', String(n === S.cur));
-      b.addEventListener('click', () => { S.cur = n; updateChrome(); });
-      group.append(b);
-    });
-    row.append(label, group);
-  }
-  const edit = el('button', 'btn small', S.who.length ? t('שינוי השמות', 'Edit names') : t('כמה אנשים צריכים לחתום?', 'More than one person signing?'));
-  edit.type = 'button'; edit.dataset.n = 'edit';
-  edit.addEventListener('click', openWho);
-  row.append(edit);
-  if (S.who.length) { row.querySelector('.chips').scrollLeft = scrolled; showChosen(); if (sizes) sizes.observe(row.querySelector('.chips [aria-pressed="true"]')); }
+  const label = el('p', '', t('מסמנים עכשיו עבור', 'Marking for'));
+  label.id = 'whoLabel';
+  const group = el('div', 'chips');
+  group.setAttribute('role', 'group'); group.setAttribute('aria-labelledby', 'whoLabel');
+  S.who.forEach((name, n) => {
+    const b = el('button', 'btn small chip by' + n), text = el('span', '', name);
+    text.dir = 'auto';
+    b.type = 'button'; b.dataset.n = String(n); b.append(text);
+    b.setAttribute('aria-pressed', String(n === S.cur));
+    b.addEventListener('click', () => { S.cur = n; updateChrome(); });
+    group.append(b);
+  });
+  row.append(label, group);
+  row.querySelector('.chips').scrollLeft = scrolled; showChosen(); if (sizes) sizes.observe(row.querySelector('.chips [aria-pressed="true"]'));
   if (held != null) moveFocus(() => row.querySelector('[data-n="' + held + '"]') || row.querySelector('button'));
 }
 
@@ -872,6 +953,7 @@ function saveWho() {
   if (empty >= 0) { whoError(t('צריך לכתוב כאן שם, או להסיר את השורה.', 'Write a name here, or remove the row.'), whoRows[empty].input); return; }
   if (twice >= 0) { whoError(t('השם הזה כבר מופיע. מוסיפים שם משפחה או כינוי, כדי שיהיה ברור מי זה מי.', 'This name is already listed. Add a last name or a nickname, so it is clear who is who.'), whoRows[twice].input); return; }
   const first = !S.who.length, now = names.length > 1 ? names : [];
+  S.me = false; S.kept = [];
   // Everyone keeps their places; the places of a name that was removed go with it.
   if (!first) {
     const place = new Map(whoRows.map((one, i) => [one.was, i])), before = S.spots.length;
@@ -880,13 +962,36 @@ function saveWho() {
     if (S.spots.length < before) toast(t('המקומות של מי שהוסר נמחקו מהמסמך.', 'The places of the person you removed were taken off the document.'));
   }
   S.who = now;
-  const missing = unsigned();
-  S.cur = missing.length ? now.indexOf(missing[0]) : 0;
   $('whoSheet').hidden = true; shield();
+  placeMissing();
   drawSpots();
-  moveFocus(() => $('who').querySelector('[aria-pressed="true"]') || $('who').querySelector('button'));
+  moveFocus(() => $('who').querySelector('[aria-pressed="true"]') || chosenWho());
 }
-function closeWho() { closeSheet('whoSheet', () => $('who').querySelector('[data-n="edit"]')); }
+function closeWho() { closeSheet('whoSheet', chosenWho); }
+
+/* Who signs: one person, several people, or whoever opened the document. */
+const whoKind = () => (S.who.length ? 'many' : S.me ? 'me' : 'one');
+const chosenWho = () => $('choice').querySelector('[aria-pressed="true"]');
+function chooseWho(kind) {
+  if (kind === whoKind() && kind !== 'many') return;
+  if (kind === 'many') {
+    if (!S.kept.length) { openWho(); return; }
+    S.who = S.kept; S.kept = []; S.me = false;
+    placeMissing();
+  } else {
+    // The names are put aside, not dropped, and every box someone placed stays. Only a box that was
+    // added for a name and never touched goes away.
+    if (S.who.length) { S.kept = S.who; S.who = []; S.cur = 0; S.spots = S.spots.filter(s => !(s.given && s.loose)); }
+    S.me = kind === 'me';
+  }
+  drawSpots();
+}
+// Everyone gets a place to sign at once; what is left is to drag each one to where it belongs.
+function placeMissing() {
+  for (const name of unsigned()) { S.cur = S.who.indexOf(name); spotInView({ given: true }); }
+  const next = S.spots.find(s => s.given && s.loose);
+  S.cur = next ? next.n : 0;
+}
 
 /* ---------- filling in the fields ---------- */
 
@@ -932,6 +1037,7 @@ function openFill(from) {
     fillRows.push({ spots: [s], input, error });
   }
   $('fillOk').textContent = S.sig || !signSpots().length ? t('אישור', 'Confirm') : t('המשך לחתימה', 'Continue to sign');
+  $('fillStep').hidden = !!S.sig;
   const row = fillRows.find(r => r.spots.includes(from));
   openSheet('fillSheet', row ? row.input : null);
 }
@@ -1039,6 +1145,91 @@ function barButton(text, onClick, primary, disabled) {
   return b;
 }
 
+// The steps of the way, with the current one marked. now: its number from 0; past the last one, all are done.
+function drawSteps(names, now) {
+  const row = $('steps');
+  row.textContent = ''; row.hidden = !names.length;
+  names.forEach((name, i) => {
+    const li = el('li', i < now ? 'past' : i === now ? 'now' : ''), dot = el('span', 'dot', i < now ? '\u2713' : String(i + 1));
+    dot.setAttribute('aria-hidden', 'true');
+    if (i === now) li.setAttribute('aria-current', 'step');
+    li.append(dot, el('span', '', name));
+    if (i < now) li.append(el('span', 'sr-only', t(' (הושלם)', ' (done)')));
+    row.append(li);
+  });
+}
+const SIGNER_STEPS = [t('קוראים', 'Read'), t('חותמים', 'Sign'), t('שולחים', 'Send')];
+const SENDER_STEPS = [t('מסמנים', 'Mark'), t('שולחים', 'Send'), t('מקבלים', 'Receive')];
+const OWN_STEPS = [t('מסמנים', 'Mark'), t('חותמים', 'Sign'), t('שומרים', 'Save')];
+const signerStep = () => (S.sig ? 2 : S.ready ? 1 : 0);
+// Which way this is and where on it: [names, number of the current step].
+function wayNow() {
+  const done = S.mode === 'done';
+  if (S.mode === 'view') return [SENDER_STEPS, 2];
+  if (S.mode !== 'prepare' && S.mode !== 'sign' && !done) return [[], 0];
+  if (S.link) return [SIGNER_STEPS, done ? 3 : signerStep()];
+  if (S.collect) return [SENDER_STEPS, S.collect.done ? 3 : 2];
+  if (S.mode === 'prepare' && !S.me) return [SENDER_STEPS, 0];
+  return [OWN_STEPS, done ? (S.saved ? 3 : 2) : S.mode === 'sign' ? 1 : 0];
+}
+// What would be lost by leaving, in words; empty when nothing would.
+function losing() {
+  if (S.mode === 'scan') return P.pages.length ? t('התמונות לא יישמרו.', 'The photos will not be kept.') : '';
+  if (S.mode === 'prepare') return S.spots.length || P.pages.length || S.note || S.pass ? t('מה שסימנת במסמך לא יישמר.', 'What you marked on the document will not be kept.') : '';
+  if (S.mode === 'sign' && S.link) return S.sig || S.ready ? t('המסמך עוד לא נשלח. מה שמילאת וחתמת לא יישמר.', 'The document has not been sent. What you filled in and signed will not be kept.') : '';
+  if (S.mode === 'sign') return S.sig || S.ready || !S.locked ? t('מה שסימנת וחתמת לא יישמר.', 'What you marked and signed will not be kept.') : '';
+  return S.mode === 'done' && !S.link && !S.collect && !S.saved ? t('המסמך החתום עוד לא נשמר במכשיר.', 'The signed document has not been saved to your device.') : '';
+}
+function leave() {
+  const text = losing();
+  if (!text) { restart(); return; }
+  ask(t('לעזוב את המסמך?', 'Leave this document?'), text, S.link ? t('כן, למסמכים שלי', 'Yes, to my documents') : t('כן, לעבור למסמך אחר', 'Yes, start a new document'), t('להישאר כאן', 'Stay here'), restart);
+}
+// Asked before something that cannot be undone. The main button is the one that keeps things as they are.
+let askRun = null;
+function ask(title, text, yes, no, run) {
+  $('leaveTitle').textContent = title; $('leaveText').textContent = text;
+  $('leaveGo').textContent = yes; $('leaveStay').textContent = no;
+  askRun = run;
+  openSheet('leaveSheet');
+}
+// A signing link opened by whoever sent it, on the same device: the way back is to their list.
+const ownLink = () => !!S.link && loadSent().some(e => e.id === S.link.id);
+// Less important than the main button, so it looks like a link.
+function quietButton(text, onClick) { const b = barButton(text, onClick); b.className = 'btn quiet'; return b; }
+
+// What someone who opened a signing link sees: what to do in this step, and one main button.
+function signerChrome(bar, n, fields) {
+  const several = S.part !== null, pages = [...new Set(signSpots().map(s => s.p + 1))];
+  if (S.sig) {
+    bar.append(barButton(t('אישור ושליחה', 'Confirm and send'), finishSigning, true), quietButton(t('לחתום מחדש', 'Sign again'), openPad));
+    if (fields) bar.append(quietButton(t('שינוי הפרטים', 'Change details'), () => openFill()));
+    return t('כך המסמך ייראה. אם הכול נכון, שולחים אותו.', 'This is how the document will look. If everything is right, send it.');
+  }
+  bar.append(barButton(t('המשך לחתימה', 'Continue to sign'), startSigning, true));
+  if (S.ready) bar.append(quietButton(t('שינוי הפרטים', 'Change details'), () => openFill()));
+  bar.append(quietButton(t('לא רוצה לחתום', 'I do not want to sign'), openNo));
+  if (S.ready) return t('הפרטים נשמרו. נשאר רק לחתום.', 'Your details are in. All that is left is to sign.');
+  return (several ? S.who[S.part] + t(', המקומות הצבועים הם שלך. ', ', the coloured places are yours. ') : '')
+    + t('קוראים את המסמך וממשיכים לחתימה.', 'Read the document, then continue to sign.')
+    + (pages.length === 1 && pages[0] > 1 ? t(' מקום החתימה בעמוד ', ' The place to sign is on page ') + pages[0] + '.'
+      : n > 1 ? t(' חותמים פעם אחת, והחתימה תופיע בכל המקומות.', ' You sign once, and it appears in every place.') : '');
+}
+
+// The end of the way for a signer: it was sent and nothing is left to do. The document is below it.
+function drawSent() {
+  const box = $('sentOk');
+  box.hidden = !(S.mode === 'done' && S.link);
+  if (box.hidden) return;
+  const several = S.part !== null;
+  $('sentOkTitle').textContent = several ? t('החתימה שלך נשלחה', 'Your signature was sent') : t('המסמך נחתם ונשלח', 'The document is signed and sent');
+  $('sentOkText').textContent = (several ? t('אחרי שכולם יחתמו, השולח יקבל את המסמך המלא. ', 'Once everyone has signed, the sender gets the full document. ') : '')
+    + t('לא צריך לעשות עוד דבר. אפשר לסגור את הדף, או לשמור עותק.', 'There is nothing more to do. You can close this page, or keep a copy.');
+  $('sentOkSeal').hidden = !S.seal;
+  $('sentShare').hidden = !canShareOut();
+  $('sentMore').textContent = ownLink() ? t('חזרה למסמכים שלי', 'Back to my documents') : t('לשלוח מסמך משלך לחתימה', 'Send a document of your own');
+}
+
 let lastHint = '';
 
 function clearOfBar() {
@@ -1055,7 +1246,7 @@ function updateChrome() {
   const held = bar.contains(document.activeElement) ? document.activeElement.textContent : null;
   $('work').className = S.mode;
   bar.textContent = '';
-  let text = '';
+  let text = '', note = '';
   const n = signSpots().length, fields = fieldSpots().length;
   if (S.mode === 'scan') {
     text = t('כך הדפים ייראו במסמך. אם דף חתוך לא נכון, מתקנים את הפינות. אם הטקסט לא ברור, כדאי לצלם שוב.', 'This is how the pages will look. If a page is cropped wrongly, fix its corners. If the text is not clear, take the photo again.');
@@ -1063,35 +1254,48 @@ function updateChrome() {
     if (HAS_CAMERA) bar.append(barButton(t('צילום עמוד נוסף', 'Photograph another page'), () => $('camera').click()));
     bar.append(barButton(t('הוספת תמונות', 'Add photos'), () => $('photos').click()));
   } else if (S.mode === 'prepare') {
-    text = n ? t('גוררים כל מסגרת למקום שלה. אפשר להוסיף עוד מהסרגל שלמטה.', 'Drag each box to its place. Add more from the bar below.')
-      : fields ? t('חסר עוד מקום לחתימה. בוחרים "חתימה" בסרגל שלמטה.', 'A place to sign is still missing. Choose “Signature” in the bar below.')
-      : t('בוחרים בסרגל שלמטה מה להוסיף, או מקישים על המסמך במקום שבו צריך לחתום.', 'Choose what to add in the bar below, or tap the document where it needs to be signed.');
-    const missing = unsigned();
-    if (S.who.length) {
-      text = missing.length ? t('בוחרים שם בסרגל ומסמנים את המקומות שלו. עדיין אין מקום חתימה עבור: ', 'Choose a name in the bar and mark its places. Still no place to sign for: ') + missing.join(', ') + '.'
-        : t('לכל אחד יש מקום חתימה. אפשר להוסיף עוד שדות, או ליצור את הקישורים.', 'Everyone has a place to sign. Add more fields, or create the links.');
-      bar.append(barButton(t('יצירת הקישורים', 'Create the links'), createLink, true, missing.length > 0));
-    } else bar.append(
-      barButton(t('יצירת קישור לחתימה', 'Create signing link'), createLink, true, !n),
-      barButton(t('לחתום בעצמי', 'Sign it myself'), () => { S.mode = 'sign'; S.sig = null; S.ready = false; drawSpots(); startSigning(); }, false, !n));
-    const chosen = S.note || S.days !== USUAL_DAYS;
-    bar.append(barButton(chosen ? t('הודעה ותוקף (נבחרו)', 'Message and time limit (set)') : t('הודעה ותוקף', 'Message and time limit'), openMore));
-    bar.lastChild.dataset.more = '1';
-    if (P.pages.length && !S.spots.length) bar.append(barButton(t('חזרה לתמונות', 'Back to the photos'), showPhotos));
+    const several = S.who.length > 0, missing = unsigned(), lacking = several ? missing.length > 0 : !n;
+    const loose = S.spots.filter(s => isSign(s) && s.loose), waiting = S.who.filter((_, i) => loose.some(s => s.n === i));
+    text = lacking ? (several ? t('חסר מקום חתימה עבור: ', 'No place to sign yet for: ') + missing.join(', ') + t('. בוחרים את השם ונוגעים במסמך.', '. Choose the name, then tap the document.')
+        : fields ? t('חסר עוד מקום לחתימה. נוגעים במסמך במקום שבו צריך לחתום.', 'A place to sign is still missing. Tap the document where it needs to be signed.')
+          : t('נוגעים במסמך במקום שבו צריך לחתום, או בוחרים מהסרגל שלמטה.', 'Tap the document where it needs to be signed, or choose from the bar below.'))
+      : several && waiting.length ? t('גוררים את החתימה של כל אחד למקום שלה. עוד לא הוזזו: ', 'Drag each signature to its place. Not moved yet: ') + waiting.join(', ') + '.'
+        : loose.length ? t('גוררים את המסגרת למקום שלה, או נוגעים במסמך במקום הנכון.', 'Drag the box to its place, or tap the right place on the document.')
+          : t('המקום סומן. אפשר להוסיף עוד מהסרגל, או להמשיך.', 'The place is marked. Add more from the bar, or continue.');
+    // The button always answers: with nothing to sign yet it says what is missing.
+    const go = barButton(S.me ? t('המשך לחתימה', 'Continue to sign') : t('המשך לשליחה', 'Continue to send'), () => {
+      if (lacking) toast(several ? t('חסר מקום חתימה עבור: ', 'No place to sign yet for: ') + missing.join(', ') + '.' : t('קודם מסמנים איפה לחתום: נוגעים במסמך, או בוחרים "חתימה" בסרגל.', 'First mark where to sign: tap the document, or choose “Signature” in the bar.'));
+      else if (S.me) { S.mode = 'sign'; S.sig = null; S.ready = false; drawSpots(); startSigning(); }
+      else createLink();
+    }, true);
+    if (lacking) go.setAttribute('aria-disabled', 'true');
+    bar.append(go);
+    if (!S.me) {
+      const chosen = S.note || S.pass || S.days !== USUAL_DAYS;
+      bar.append(quietButton(chosen ? t('אפשרויות (נבחרו)', 'Options (set)') : t('אפשרויות', 'Options'), openMore));
+      bar.lastChild.dataset.more = '1';
+    }
+    if (P.pages.length && !S.spots.length) bar.append(quietButton(t('חזרה לתמונות', 'Back to the photos'), showPhotos));
+  } else if (S.mode === 'view') {
+    const parts = S.watch.who ? S.watch.who.map((one, i) => [one.name, !!(S.watch.parts && S.watch.parts[i])]) : [], names = yes => parts.filter(p => p[1] === yes).map(p => p[0]).join(', ');
+    text = lastState.get(S.watch.id) === 'expired' ? t('לא כולם חתמו בזמן, והקישורים כבר לא עובדים.', 'Not everyone signed in time, and the links no longer work.')
+      : names(true) ? t('כבר חתמו: ', 'Signed so far: ') + names(true) + t('. עוד לא חתמו: ', '. Not yet: ') + names(false) + t('. החתימות יופיעו במסמך אחרי שכולם יחתמו.', '. The signatures appear on the document once everyone has signed.')
+        : t('המסמך ממתין לחתימה. כך הוא נראה למי שמקבל את הקישור.', 'The document is waiting for a signature. This is what the person with the link sees.');
+    bar.append(barButton(t('חזרה למסמכים שלי', 'Back to my documents'), restart, true));
+  } else if (S.mode === 'sign' && S.link) {
+    text = signerChrome(bar, n, fields);
+    if (S.sig) note = t('המסמך עוד לא נשלח', 'The document has not been sent yet');
   } else if (S.mode === 'sign') {
     if (!S.sig) {
-      text = fields && !S.ready ? t('המסמך מוכן. לוחצים על "מילוי וחתימה", ממלאים את הפרטים וחותמים.', 'The document is ready. Press “Fill in and sign”, fill in the details and sign.') : n > 1 ? t('במסמך ', 'This document has ') + n + t(' מקומות לחתימה. חותמים פעם אחת והחתימה תופיע בכולם.', ' places to sign. You sign once, and your signature appears in all of them.') : t('המסמך מוכן. לוחצים על "חתימה" וחותמים באצבע, בעכבר או בהקלדת השם.', 'The document is ready. Press “Sign”, then sign with your finger, your mouse or by typing your name.');
-      bar.append(barButton(fields && !S.ready ? t('מילוי וחתימה', 'Fill in and sign') : t('חתימה', 'Sign'), startSigning, true));
-      if (fields && S.ready) bar.append(barButton(t('שינוי הפרטים', 'Change details'), () => openFill()));
-      if (!S.locked) bar.append(barButton(t('חזרה לסימון', 'Back to marking'), () => { S.mode = 'prepare'; drawSpots(); }));
+      text = S.ready ? t('הפרטים נשמרו. נשאר רק לחתום.', 'Your details are in. All that is left is to sign.') : n > 1 ? t('חותמים פעם אחת, והחתימה תופיע בכל המקומות.', 'You sign once, and your signature appears in every place.') : t('המסמך מוכן לחתימה.', 'The document is ready to sign.');
+      bar.append(barButton(t('המשך לחתימה', 'Continue to sign'), startSigning, true));
+      if (fields && S.ready) bar.append(quietButton(t('שינוי הפרטים', 'Change details'), () => openFill()));
+      if (!S.locked) bar.append(quietButton(t('חזרה לסימון', 'Back to marking'), () => { S.mode = 'prepare'; drawSpots(); }));
     } else {
-      text = fields ? t('כך הפרטים והחתימה ייראו במסמך. אם זה בסדר, לוחצים על "סיום".', 'This is how the details and your signature will look. If it looks right, press “Finish”.') : t('כך החתימה תיראה במסמך. אם זה בסדר, לוחצים על "סיום".', 'This is how your signature will look. If it looks right, press “Finish”.');
-      bar.append(barButton(t('סיום', 'Finish'), finishSigning, true), barButton(t('לחתום מחדש', 'Sign again'), openPad));
-      if (fields) bar.append(barButton(t('שינוי הפרטים', 'Change details'), () => openFill()));
+      text = t('כך המסמך ייראה. אם הכול נכון, מאשרים.', 'This is how the document will look. If everything is right, confirm.');
+      bar.append(barButton(t('אישור', 'Confirm'), finishSigning, true), quietButton(t('לחתום מחדש', 'Sign again'), openPad));
+      if (fields) bar.append(quietButton(t('שינוי הפרטים', 'Change details'), () => openFill()));
     }
-    if (S.link && !S.sig) bar.append(barButton(t('לא רוצה לחתום', 'I do not want to sign'), openNo));
-    if (S.part !== null) text = t('המסמך הזה לחתימה של כמה אנשים, והמקומות המודגשים הם שלך, ', 'Several people are signing this document, and the highlighted places are yours, ') + S.who[S.part] + '. ' + text;
-    if (S.note && S.link && !S.sig) text = t('השולח צירף הודעה, והיא מופיעה מעל המסמך. ', 'The sender added a message, shown above the document. ') + text;
   } else if (S.mode === 'done') {
     if (S.collect) {
       if (S.seal === 'bad') {
@@ -1099,31 +1303,44 @@ function updateChrome() {
         bar.append(barButton(t('הורדה', 'Download'), downloadOut), barButton(t('מחיקה מהשרת', 'Delete from the server'), removeCollected, false, S.collect.done));
       } else if (S.collect.done) {
         text = t('העותק שבשרת נמחק. המסמך החתום נמצא רק אצלך.', 'The copy on the server was deleted. The signed document is now only with you.');
-        bar.append(barButton(t('הורדה שוב', 'Download again'), downloadOut, true));
+        bar.append(barButton(t('חזרה למסמכים שלי', 'Back to my documents'), restart, true), quietButton(t('הורדה שוב', 'Download again'), downloadOut));
       } else if (S.saved) {
-        text = t('הקובץ ירד למכשיר? אחרי המחיקה אי אפשר יהיה להוריד אותו שוב מהקישור.', 'Did the file reach your device? Once deleted, it cannot be downloaded from the link again.');
-        bar.append(barButton(t('כן, למחוק מהשרת', 'Yes, delete it'), removeCollected, true), barButton(t('הורדה שוב', 'Download again'), downloadOut));
+        text = KEPT_ASK + ' ' + KEPT_WHY;
+        bar.append(barButton(t('הורדה שוב', 'Download again'), downloadOut), barButton(KEPT_YES, removeCollected));
       } else {
-        text = t('המסמך נחתם. מורידים אותו למכשיר, ואז מוחקים את העותק שבשרת.', 'The document is signed. Download it to your device, then delete the copy on the server.') + (S.seal ? t(' בעמוד האחרון יש אישור חתימה.', ' The last page is a signature certificate.') : '');
+        text = t('המסמך נחתם. נשאר להוריד אותו למכשיר.', 'The document is signed. All that is left is to download it.') + (S.seal ? t(' בעמוד האחרון יש אישור חתימה.', ' The last page is a signature certificate.') : '');
         bar.append(barButton(t('הורדת המסמך החתום', 'Download signed document'), collectOut, true));
       }
-    } else {
-      text = S.part !== null ? t('החתימה שלך נשלחה. אחרי שכולם יחתמו, השולח יקבל את המסמך המלא. כדאי לשמור עותק עם החתימה שלך.', 'Your signature was sent. Once everyone has signed, the sender gets the full document. It is a good idea to save a copy with your signature.')
-        : S.link ? t('המסמך נחתם ונשלח בחזרה לשולח. אפשר גם לשמור עותק.', 'The document is signed and was sent back to the sender. You can also keep a copy.') + (S.seal ? t(' בעמוד האחרון יש אישור חתימה.', ' The last page is a signature certificate.') : '') : t('המסמך החתום מוכן.', 'The signed document is ready.');
-      if (canShareOut()) bar.append(barButton(S.link ? t('שיתוף עותק', 'Share a copy') : t('שליחת המסמך החתום', 'Send signed document'), shareOut, true), barButton(t('הורדה', 'Download'), downloadOut));
-      else bar.append(barButton(S.link ? t('שמירת עותק', 'Save a copy') : t('הורדת המסמך החתום', 'Download signed document'), downloadOut, true));
+    } else if (!S.link) {      // a signer who came from a link gets drawSent instead
+      text = S.saved ? t('המסמך החתום נשמר. לא צריך לעשות עוד דבר.', 'The signed document is saved. There is nothing more to do.') : t('המסמך החתום מוכן. נשאר לשמור אותו.', 'The signed document is ready. All that is left is to save it.');
+      bar.append(barButton(t('הורדת המסמך החתום', 'Download signed document'), downloadOut, true));
+      if (canShareOut()) bar.append(quietButton(t('שליחה למישהו', 'Send it to someone'), shareOut));
     }
   }
-  bar.classList.toggle('many', bar.childElementCount > 2);
+  const signer = S.link && (S.mode === 'sign' || S.mode === 'done'), [way, step] = wayNow();
+  bar.classList.toggle('flow', !!way.length); bar.classList.toggle('marking', S.mode === 'prepare');
+  bar.classList.toggle('many', !way.length && bar.childElementCount > 2);
+  drawSteps(way, step);
+  $('choice').hidden = S.mode !== 'prepare';
+  for (const b of $('choice').querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === whoKind()));
+  $('choiceWho').hidden = !S.who.length; $('choiceNames').textContent = S.who.join(', ');
   hint.textContent = text; hint.hidden = !text;
+  if (note) { const p = el('p', '', note); p.id = 'barNote'; bar.prepend(p); }
+  drawSent();
+  // A signer has no other document here. Leaving would only lose the one they were sent.
+  $('restart').hidden = S.mode === 'home' || (!!signer && !(S.mode === 'sign' && ownLink()));
+  $('restart').textContent = signer || S.collect || S.watch ? t('המסמכים שלי', 'My documents') : t('מסמך אחר', 'New document');
   $('fields').hidden = S.mode !== 'prepare';
-  $('note').hidden = !(S.mode === 'sign' && S.link && S.note); $('noteText').textContent = S.link ? S.note : '';
+  showPlaces();
+  $('note').hidden = !(S.note && (S.mode === 'view' || (S.mode === 'sign' && S.link))); $('noteText').textContent = $('note').hidden ? '' : S.note;
+  $('noteTitle').textContent = S.mode === 'view' ? t('ההודעה שצירפת', 'The message you added') : t('הודעה מהשולח', 'Message from the sender');
   drawWho();
   // The other language is another page. A signer takes the link along; anywhere else with a
   // document open, going there would lose the work, so the button is put away.
-  const signing = S.mode === 'sign' && !!S.link;
+  // Once something was filled in or signed it would be lost too.
+  const signing = S.mode === 'sign' && !!S.link && !S.sig && !S.ready;
   $('lang').hidden = S.mode !== 'home' && !signing;
-  $('lang').href = (EN ? '/' : '/en/') + (signing ? location.hash : '');
+  $('lang').href = (EN ? '/' : '/en/') + (signing ? location.hash : here === 'my' ? '#my' : '');
   // With a document open, the information pages open in a new tab so the work here is not lost.
   $('siteFooter').classList.toggle('above-bar', S.mode !== 'home');
   for (const a of $('siteFooter').querySelectorAll('a')) {
@@ -1136,7 +1353,9 @@ function updateChrome() {
     const same = [...bar.querySelectorAll('button:not(:disabled)')].find(b => b.textContent === held);
     moveFocus(same || firstAction());
   }
-  if (text && text !== lastHint && focusNext !== hint && document.activeElement !== hint) say(text);
+  if (text && text !== lastHint && focusNext !== hint && document.activeElement !== hint) {
+    say((step < way.length ? t('שלב ', 'Step ') + (step + 1) + t(' מתוך ', ' of ') + way.length + '. ' : '') + (note ? note + '. ' : '') + text);
+  }
   lastHint = text;
 }
 
@@ -1242,7 +1461,7 @@ pad.el.addEventListener('pointercancel', padUp);
 function padConfirm() {
   if (pad.typing) {
     const name = $('padName').value.trim();
-    if (!name) { toast(t('צריך לכתוב את השם לפני האישור.', 'Type your name before confirming.')); $('padName').focus(); return; }
+    if (!name) { toast(t('צריך לכתוב את השם כדי להמשיך.', 'Type your name to continue.')); $('padName').focus(); return; }
     S.sig = typedSignature(name);
     padDone();
     return;
@@ -1251,7 +1470,7 @@ function padConfirm() {
   const x0 = Math.max(0, Math.floor(b.x0 - m)), y0 = Math.max(0, Math.floor(b.y0 - m));
   const x1 = Math.min(c.width, Math.ceil(b.x1 + m)), y1 = Math.min(c.height, Math.ceil(b.y1 + m));
   const w = x1 - x0, h = y1 - y0;
-  if (!pad.ink || (w < 24 * pad.dpr && h < 24 * pad.dpr)) { toast(t('צריך לחתום בתוך המסגרת לפני האישור.', 'Sign inside the box before confirming.')); return; }
+  if (!pad.ink || (w < 24 * pad.dpr && h < 24 * pad.dpr)) { toast(t('צריך לחתום בתוך המסגרת כדי להמשיך.', 'Sign inside the box to continue.')); return; }
   const out = document.createElement('canvas');
   out.width = w; out.height = h;
   out.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
@@ -1436,7 +1655,7 @@ let sendLink = '', sendEntry = null;
 const MIN_PASSWORD = 8;
 
 // Encrypts the marked document, stores it on the server and shows the link to send.
-function createLink() { return makeLink(''); }
+function createLink() { sendEntry = null; return makeLink(S.pass); }
 
 /* What the sender may add before the link is made: a message to the signer and how long the link works. */
 const USUAL_DAYS = 7;
@@ -1445,8 +1664,15 @@ function pickDays(days) {
   daysPicked = days;
   for (const b of $('days').children) b.setAttribute('aria-pressed', String(+b.dataset.days === days));
 }
-function openMore() { $('moreNote').value = S.note; pickDays(S.days); openSheet('moreSheet'); }
+function openMore() { $('moreNote').value = S.note; $('morePass').value = S.pass; morePassError(''); pickDays(S.days); openSheet('moreSheet'); }
+function morePassError(text) {
+  $('morePassError').textContent = text; $('morePassError').hidden = !text;
+  $('morePass').setAttribute('aria-invalid', String(!!text));
+}
 function saveMore() {
+  const pass = cleanPassword($('morePass').value);
+  if (pass && pass.length < MIN_PASSWORD) { const text = t('הסיסמה צריכה להיות באורך 8 תווים לפחות, או ריקה אם לא רוצים סיסמה.', 'The password needs at least 8 characters. Leave it empty for no password.'); morePassError(text); $('morePass').focus(); say(text); return; }
+  S.pass = pass;
   S.note = cleanText($('moreNote').value, MAX_NOTE); S.days = daysPicked;
   closeMore();
 }
@@ -1463,23 +1689,32 @@ const hasPassword = entry => !!(entry.who ? entry.pass : entry.fileKey);
 function showLinks(entry, password, kept) {
   const several = !!entry.who, locked = hasPassword(entry), local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   sendLink = linkFor(entry); sendEntry = entry;
-  $('sendTitle').textContent = several ? t('הקישורים מוכנים', 'Your links are ready') : t('הקישור מוכן', 'Your link is ready');
-  $('sendText').textContent = several ? t('שולחים לכל אחד את הקישור שלו. אפשר לחתום בכל סדר. אחרי שכולם יחתמו, המסמך המלא יופיע אצלך, ברשימה "מסמכים ששלחתי".', 'Send each person their own link. They can sign in any order. Once everyone has signed, the full document appears here under “Documents I sent”.')
-    : t('שולחים את הקישור למי שצריך לחתום. אחרי החתימה המסמך החתום יופיע אצלך, ברשימה "מסמכים ששלחתי".', 'Send the link to the person who needs to sign. Once they have signed, the document appears here under “Documents I sent”.');
-  $('linkText').value = sendLink; $('linkText').hidden = several;
+  $('sendStep').hidden = S.mode === 'home';
+  $('sendTitle').textContent = several ? t('הקישורים מוכנים. שולחים לכל אחד את שלו', 'The links are ready. Send each person theirs') : t('הקישור מוכן. איך לשלוח אותו?', 'Your link is ready. How do you want to send it?');
+  $('sendText').textContent = several ? t('אפשר לחתום בכל סדר. אחרי שכולם יחתמו, המסמך המלא יחכה לך באתר הזה, ב"המסמכים שלי".', 'They can sign in any order. Once everyone has signed, the full document waits for you on this site, under “My documents”.')
+    : t('אחרי החתימה המסמך יחכה לך באתר הזה, ב"המסמכים שלי".', 'Once it is signed, the document waits for you on this site, under “My documents”.');
+  $('linkText').value = several ? '' : sendLink; $('linkBox').hidden = several;
   const list = $('linkList');
   list.textContent = ''; list.hidden = !several;
   for (const one of entry.who || []) {
     const li = el('li'), name = el('strong', '', one.name), row = el('div', 'row-actions'), link = linkFor(one, entry.id);
-    name.dir = 'auto';
-    if (navigator.share) row.append(rowButton(t('שיתוף', 'Share'), () => shareLink(link), true, one.name));
-    row.append(rowButton(t('העתקת הקישור', 'Copy link'), () => copyText(link), !navigator.share, one.name),
-      rowButton(t('קוד לסריקה', 'QR code'), () => openCode(entry, one), false, one.name),
+    // One button sends. The other ways are behind "more". What was already sent is marked, so nobody is missed.
+    const sent = el('span', 'was-sent'), rest = el('div', 'row-actions rest');
+    const mark = text => ok => { if (ok) sent.textContent = text; };
+    const copy = first => rowButton(t('העתקת הקישור', 'Copy link'), () => copyText(link).then(mark(t('הועתק', 'Copied'))), first, one.name);
+    name.dir = 'auto'; rest.hidden = true;
+    const more = rowButton(t('עוד', 'More'), () => { rest.hidden = !rest.hidden; more.setAttribute('aria-expanded', String(!rest.hidden)); }, false, one.name);
+    more.setAttribute('aria-expanded', 'false');
+    row.append(navigator.share ? rowButton(t('שליחה', 'Send'), () => shareLink(link).then(mark(t('נשלח', 'Sent'))), true, one.name) : copy(true), more);
+    if (navigator.share) rest.append(copy(false));
+    rest.append(rowButton(t('קוד לסריקה', 'QR code'), () => openCode(entry, one), false, one.name),
       rowButton(t('חתימה במכשיר הזה', 'Sign on this device'), () => { closeSend(); location.hash = '#d=' + entry.id + '.' + one.key; }, false, one.name));
-    li.append(name, row);
+    const who = el('div', 'who-sent');
+    who.append(name, sent);
+    li.append(who, row, rest);
     list.append(li);
   }
-  $('sendShare').hidden = several || !navigator.share; $('sendCopy').hidden = $('sendCode').hidden = several;
+  $('ways').hidden = several; $('sendShare').hidden = !navigator.share;
   $('sendCopy').classList.toggle('primary', !navigator.share);
   $('linkNote').hidden = !local;
   $('keepNote').hidden = kept;
@@ -1487,9 +1722,16 @@ function showLinks(entry, password, kept) {
     : t('הקישור בתוקף עד ', 'The link works until ') + linkEnd(entry) + '. ';
   $('anyone').hidden = locked;
   // A password can be added only while the document is still open here.
-  $('passOpen').hidden = locked || S.mode === 'home'; $('passOpen').setAttribute('aria-expanded', 'false');
-  $('passBox').hidden = true; $('passNew').value = ''; $('oldNote').hidden = true;
+  $('passBox').hidden = locked || S.mode === 'home';
+  $('sendMore').hidden = several && $('passBox').hidden;
+  $('sendMore').textContent = $('passBox').hidden ? t('הצגת הקישור', 'Show the link') : several ? t('הגנה בסיסמה', 'Protect with a password') : t('הצגת הקישור והגנה בסיסמה', 'Show the link, or add a password');
+  openSendMore(false);
+  $('passNew').value = ''; $('oldNote').hidden = true;
   $('passDone').hidden = !password; $('passShown').textContent = password;
+}
+
+function openSendMore(open) {
+  $('sendMoreBox').hidden = !open; $('sendMore').setAttribute('aria-expanded', String(open));
 }
 
 /* Signing face to face: the link as a code on this screen, scanned with the other person's phone.
@@ -1548,7 +1790,7 @@ function showCode(st) {
   const next = mine ? entry.who.find((_, i) => !parts[i]) : null;
   const text = st === 'signed' ? t('המסמך נחתם.', 'The document has been signed.') : st === 'ready' ? t('כולם חתמו על המסמך.', 'Everyone has signed the document.')
     : mine ? t('נוספה חתימה: ', 'New signature: ')
-      : st === 'declined' ? t('הגיע סירוב לחתום. הפרטים ברשימה "מסמכים ששלחתי".', 'Someone declined to sign. The details are under “Documents I sent”.')
+      : st === 'declined' ? t('הגיע סירוב לחתום. הפרטים ב"המסמכים שלי".', 'Someone declined to sign. The details are under “My documents”.')
         : t('הקישור כבר לא בתוקף.', 'This link no longer works.');
   $('codeTitle').textContent = all || mine ? t('נחתם', 'Signed') : t('הקוד כבר לא פעיל', 'This code no longer works');
   for (const id of ['codeText', 'codeBox', 'codeCare', 'codePass']) $(id).hidden = true;
@@ -1575,7 +1817,7 @@ function closeCode() {
   if (back.send && !over) { $('sendSheet').hidden = false; shield(); moveFocus(back.button); return; }
   sendEntry = null; $('passShown').textContent = '';
   shield();
-  if (S.mode !== 'home') { restart(); return; }
+  if (S.mode !== 'home') { restart(); toList(); return; }
   renderSent();
   moveFocus(() => (back.button.isConnected && !back.button.closest('[hidden]') ? back.button : $('sentRefresh')));
 }
@@ -1656,7 +1898,7 @@ async function finishSigning() {
       const sent = shared ? partOf(job) : bytes;
       const res = await api('POST', S.link.id + '/signed', S.link.token, await sealFile(S.link.key, sent, shared ? 'part' : name), { ...S.link.extra, ...(times && { 'X-Times': times.times, 'X-Fingerprint': await Seal.fingerprint(bytes) }) });
       if (res.status === 410) { restart(await declined(res) ? DECLINED : shared ? USED : t('המסמך הזה כבר נחתם.', 'This document has already been signed.')); return; }
-      if (!res.ok) { toast(t('המסמך החתום לא נשלח. בודקים את החיבור ולוחצים שוב על "סיום".', 'The signed document was not sent. Check your connection and press “Finish” again.')); return; }
+      if (!res.ok) { toast(t('המסמך החתום לא נשלח. בודקים את החיבור ולוחצים שוב על "אישור ושליחה".', 'The signed document was not sent. Check your connection and press “Confirm and send” again.')); return; }
       if (times) {
         // The document has been sent by now, so nothing here may look like a failure to send.
         try {
@@ -1672,8 +1914,8 @@ async function finishSigning() {
     S.doc = doc; S.mode = 'done';
     await buildPages(doc);
     drawSpots();
-    scrollToSpot(signSpots()[0]);
-    moveFocus($('hint'));
+    if (S.link) { window.scrollTo(0, 0); moveFocus($('sentOkTitle')); }
+    else { scrollToSpot(signSpots()[0]); moveFocus($('hint')); }
   } catch (e) {
     console.error(e);
     toast(S.link ? t('לא הצלחתי לשלוח את המסמך החתום. בודקים את החיבור ומנסים שוב.', 'The signed document could not be sent. Check your connection and try again.') : t('לא הצלחתי להוסיף את החתימה למסמך.', 'The signature could not be added to the document.'));
@@ -1752,8 +1994,7 @@ async function readPart(data, n, spots, views) {
 // Everyone has signed: the sender's page puts all the signatures into one file, hands it to the server
 // for its seal and shows it. From here on it is a signed document like any other.
 const TOGETHER = new Error('already put together');      // on an earlier try whose answer was lost
-async function finishShared(entry) {
-  if (!libsReady()) return;
+async function joinShared(entry) {
   busy(t('מחבר את החתימות למסמך אחד…', 'Putting the signatures into one document…'));
   let who = '';
   try {
@@ -1798,12 +2039,13 @@ async function finishShared(entry) {
       const whole = await Seal.attach(bytes, (await res.json()).seal || '');
       if (whole) { bytes = whole; seal = 'ok'; }
     }
-    await showDocument(bytes, name, { collect: entry, seal });
+    return { bytes, name, seal };
   } catch (e) {
-    if (e === TOGETHER) { await collect(entry); return; }
+    if (e === TOGETHER) return fetchSigned(entry);
     console.error(e);
     toast(who ? t('החתימה שהתקבלה לא תקינה: ', 'The signature that arrived is not valid: ') + who + t('. צריך לבטל ולשלוח את המסמך מחדש.', '. Cancel the document and send it again.')
       : t('לא הצלחתי לחבר את החתימות. בודקים את החיבור ומנסים שוב בעוד דקה.', 'The signatures could not be put together. Check your connection and try again in a minute.'));
+    return null;
   } finally {
     busy('');
   }
@@ -1818,31 +2060,45 @@ function canShareOut() {
   catch (e) { return false; }
 }
 
+// Someone who signed their own document has now kept it, which was the last step.
+function savedOwn() {
+  if (S.mode !== 'done' || S.link || S.collect || S.saved) return;
+  S.saved = true; updateChrome();
+}
 async function shareOut() {
   try {
     await navigator.share({ files: [outFile()], text: t('המסמך החתום מצורף.', 'The signed document is attached.') });
+    savedOwn();
   } catch (e) {
     if (e && e.name !== 'AbortError') toast(t('השיתוף לא הצליח. אפשר להוריד את הקובץ ולשלוח אותו ידנית.', 'Sharing did not work. You can download the file and send it yourself.'));
   }
 }
 
-function downloadOut() {
+function downloadOut() { saveFile(S.out.bytes, S.out.name); savedOwn(); }
+function saveFile(bytes, name) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([S.out.bytes], { type: 'application/pdf' }));
-  a.download = S.out.name;
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  a.download = name;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  toast(t('הקובץ "', 'The file “') + S.out.name + t('" ירד למכשיר.', '” was downloaded.'));
+  toast(t('הקובץ "', 'The file “') + name + t('" ירד למכשיר.', '” was downloaded.'));
 }
 
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     toast(t('הקישור הועתק.', 'Link copied.'));
+    return true;
   } catch (e) {
-    toast(t('ההעתקה לא הצליחה. מסמנים את הקישור ומעתיקים אותו ידנית.', 'Copying did not work. Select the link and copy it yourself.'));
+    if ($('sendSheet').hidden) { toast(t('ההעתקה לא הצליחה. אפשר לנסות שוב, או להשתמש בקוד לסריקה.', 'Copying did not work. Try again, or use the QR code.')); return false; }
+    // The link is shown, selected, so that it can be copied by hand.
+    $('linkText').value = text; $('linkBox').hidden = false;
+    openSendMore(true);
+    $('linkText').focus(); $('linkText').select();
+    toast(t('ההעתקה לא הצליחה. הקישור מסומן למטה, ואפשר להעתיק אותו ידנית.', 'Copying did not work. The link is selected below, so you can copy it yourself.'));
+    return false;
   }
 }
 
@@ -1852,8 +2108,9 @@ async function shareLink(link) {
       ? t('נא לחתום על המסמך בקישור הזה. את הסיסמה אשלח בנפרד.', 'Please sign the document at this link. I will send you the password separately.')
       : t('נא לחתום על המסמך בקישור הזה:', 'Please sign the document at this link:');
     await navigator.share({ text, url: link });
+    return true;
   } catch (e) {
-    if (e && e.name !== 'AbortError') copyText(link);
+    return e && e.name !== 'AbortError' ? copyText(link) : false;
   }
 }
 
@@ -1974,8 +2231,11 @@ function loadSent() {
     return [];
   }
 }
+// A document that is not finished keeps its place whatever the length: the list holds the only key to it.
 function saveSent(list) {
-  try { localStorage.setItem(SENT_KEY, JSON.stringify(list.slice(0, 30))); return true; }
+  let over = 0;
+  list = list.filter(e => !e.done || ++over <= 30);
+  try { localStorage.setItem(SENT_KEY, JSON.stringify(list)); return true; }
   catch (e) { return false; }
 }
 function updateSent(id, change) {
@@ -1986,7 +2246,7 @@ function dropSent(id) { saveSent(loadSent().filter(e => e.id !== id)); }
 
 const SENT_LABEL = {
   ready: t('כולם חתמו', 'Everyone signed'), expired: t('לא כולם חתמו בזמן', 'Not everyone signed in time'),
-  pending: t('ממתין לחתימה', 'Waiting for signature'), signed: t('נחתם', 'Signed'), done: t('הורד ונמחק מהשרת', 'Downloaded and deleted'), gone: t('לא זמין עוד', 'No longer available'), error: t('אין חיבור לשרת', 'Cannot reach the server'),
+  pending: t('ממתין לחתימה', 'Waiting for signature'), signed: t('נחתם', 'Signed'), done: t('הושלם', 'Completed'), gone: t('לא זמין עוד', 'No longer available'), error: t('אין חיבור לשרת', 'Cannot reach the server'),
   checking: t('בודק…', 'Checking…'), declined: t('סירוב לחתום', 'Declined'),
 };
 const SETTLE_MS = 3 * 60 * 1000;   // how long a "not found" answer must repeat before it is believed
@@ -2025,23 +2285,53 @@ function rowButton(text, onClick, primary, name) {
   return b;
 }
 
-let sentTimer = 0;
+let sentTimer = 0, sentAll = false;      // sentAll: the whole list is shown, not only its first rows
+const lastState = new Map();             // what was last known about each document
+const SHOWN_ROWS = 10, WAITS = new Set(['signed', 'ready', 'declined', 'expired']), WAITS_OR_PENDING = new Set([...WAITS, 'pending']);      // WAITS: something for the sender to do
+const KEPT_ASK = t('שמרת את הקובץ?', 'Did you save the file?');
+const KEPT_WHY = t('אחרי האישור העותק נמחק מהשרת, ואי אפשר להוריד אותו שוב.', 'Once you confirm, the copy on the server is deleted and cannot be downloaded again.');
+// Deleting stands apart from downloading and answers only after a moment, so an impatient second press on
+// "Download" never lands on it.
+let keptAt = 0;
+const tooSoon = () => Date.now() - keptAt < 1500;
+const KEPT_YES = t('כן, למחוק מהשרת', 'Yes, delete it from the server');
+
+// What waits for the sender comes first, then what waits for a signer, then what is over. Only the view is ordered.
+// While the keyboard is inside the list nothing moves.
+function arrangeSent() {
+  const ul = $('sentList'), list = loadSent(), rank = e => { const st = lastState.get(e.id); return e.done || st === 'gone' ? 2 : WAITS.has(st) ? 0 : 1; };
+  const ids = list.map((e, i) => [rank(e), i, e.id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]), rows = new Map([...ul.children].map(li => [li.dataset.id, li]));
+  if (!ul.contains(document.activeElement)) ids.forEach((id, i) => { const li = rows.get(id); if (li && ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null); });
+  let over = 0;
+  [...ul.children].forEach((li, i) => {
+    const extra = i >= SHOWN_ROWS && !WAITS.has(lastState.get(li.dataset.id)) && !li.contains(document.activeElement);
+    if (extra) over++;
+    li.hidden = extra && !sentAll;
+  });
+  const waiting = list.filter(e => rank(e) === 0).length;      // next to the name of the place, also on the home page
+  $('myCount').hidden = !waiting; $('myCount').textContent = waiting || '';
+  $('myCountText').textContent = !waiting ? '' : waiting === 1 ? t(', מסמך אחד מחכה לך', ', 1 document waits for you') : ', ' + waiting + t(' מסמכים מחכים לך', ' documents wait for you');
+  $('sentMoreRows').hidden = !over; $('sentMoreRows').setAttribute('aria-expanded', String(sentAll));
+  $('sentMoreRows').textContent = sentAll ? t('הצגת פחות', 'Show fewer') : over === 1 ? t('הצגת מסמך נוסף', 'Show 1 more') : t('הצגת עוד ', 'Show ') + over + t(' מסמכים', ' more');
+}
 
 function renderSent() {
   const list = loadSent(), ul = $('sentList');
-  $('sent').hidden = !list.length;
+  $('sent').hidden = $('sentRefresh').hidden = !list.length; $('myEmpty').hidden = !!list.length;
+  showPlaces();
   clearTimeout(sentTimer);
-  // while a document is waiting, look again every minute as long as this screen is open
-  if (list.some(e => !e.done && !e.no)) {
-    sentTimer = setTimeout(() => { if (S.mode === 'home' && !document.hidden) renderSent(); }, 60000);
+  // While a document waits for a signature, look again as long as this screen is open: often in the first hour, then every minute.
+  const open = list.filter(e => !e.done && !e.no && !/^(signed|ready)$/.test(lastState.get(e.id)));
+  if (open.length) {
+    sentTimer = setTimeout(() => { if (S.mode === 'home' && !document.hidden) renderSent(); }, open.some(e => Date.now() - e.at < 3600000) ? 15000 : 60000);
   }
   const ids = new Set(list.map(e => e.id));
   for (const li of [...ul.children]) {
     if (ids.has(li.dataset.id)) continue;
-    if (li.contains(document.activeElement)) moveFocus(() => ul.querySelector('button') || $('pick'));
+    if (li.contains(document.activeElement)) moveFocus(() => ul.querySelector('button') || $('sentNew'));
     li.remove();
   }
-  list.forEach((entry, i) => {
+  const asked = list.map(entry => {
     let li = [...ul.children].find(n => n.dataset.id === entry.id);
     if (!li) {
       li = el('li');
@@ -2053,14 +2343,22 @@ function renderSent() {
       li.append(info, el('span', 'state', SENT_LABEL.checking), el('div', 'answer'), el('div', 'row-actions'));
       li.querySelector('.answer').hidden = true;
     }
-    if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
-    sentState(entry).then(st => showSentState(li, entry, st));
+    if (!li.isConnected) ul.append(li);
+    return sentState(entry).then(st => {
+      // The server could not be asked, or its answer is not certain yet: what was known stays, with its buttons.
+      if ((st === 'error' || st === 'checking') && WAITS_OR_PENDING.has(li.dataset.state)) { const label = li.querySelector('.state'); label.textContent = SENT_LABEL[st]; label.dataset.state = st; li.dataset.stale = '1'; return; }
+      lastState.set(entry.id, st); showSentState(li, entry, st);
+    });
   });
+  arrangeSent();
+  Promise.all(asked).then(arrangeSent);
 }
 
 function showSentState(li, entry, st) {
   const parts = entry.who && (st === 'pending' || st === 'expired') ? entry.who.map((_, i) => !!(entry.parts && entry.parts[i])) : [];
-  if ((li.dataset.state === st && (li.dataset.parts || '') === parts.join()) || !li.isConnected) return;
+  const kept = !!entry.saved && (st === 'signed' || st === 'ready');      // downloaded, and still on the server
+  if ((!li.dataset.stale && li.dataset.state === st && (li.dataset.parts || '') === parts.join() && (li.dataset.kept || '') === String(kept)) || !li.isConnected) return;
+  const before = li.dataset.state; li.dataset.kept = String(kept); delete li.dataset.stale;
   const seen = (li.dataset.parts || '').split(',');
   if (li.dataset.state) for (const [i, yes] of parts.entries()) if (yes && seen[i] === 'false') say(t('נוספה חתימה: ', 'New signature: ') + entry.who[i].name);
   li.dataset.parts = parts.join();
@@ -2076,7 +2374,9 @@ function showSentState(li, entry, st) {
   }
   const until = li.querySelector('.until'), answer = li.querySelector('.answer');
   until.textContent = st === 'pending' ? t('הקישור בתוקף עד ', 'The link works until ') + linkEnd(entry) : ''; until.hidden = !until.textContent;
-  answer.textContent = ''; answer.hidden = st !== 'declined';
+  answer.textContent = ''; answer.hidden = st !== 'declined' && !kept;
+  const newly = kept && li.dataset.asked !== '1'; li.dataset.asked = kept ? '1' : '';
+  if (kept) { answer.append(el('p', 'ask', KEPT_ASK), el('p', '', KEPT_WHY)); answer.firstChild.tabIndex = -1; }
   if (st === 'declined') {
     const line = (label, text) => { const p = el('p'), said = el('bdi', '', text); p.append(el('strong', '', label), ' ', said); answer.append(p); };
     if (entry.no.by) line(t('הסירוב הגיע מ:', 'Declined by:'), entry.no.by);
@@ -2084,21 +2384,22 @@ function showSentState(li, entry, st) {
   }
   const held = li.contains(document.activeElement);
   const state = li.querySelector('.state'), actions = li.querySelector('.row-actions'), name = entry.name || t('מסמך', 'Document');
-  if (li.dataset.state && st === 'signed') say(t('המסמך ', 'The document ') + name + t(' נחתם.', ' has been signed.'));
+  if (before && before !== st && st === 'signed' && !kept) say(t('המסמך ', 'The document ') + name + t(' נחתם.', ' has been signed.'));
   if (li.dataset.state && st === 'declined') say(t('הגיע סירוב לחתום על המסמך ', 'Someone declined to sign the document ') + name);
   li.dataset.state = st;
-  if (st === 'ready' && li.dataset.state) say(t('כולם חתמו על המסמך ', 'Everyone has signed the document ') + name);
+  if (st === 'ready' && before !== st && !kept) say(t('כולם חתמו על המסמך ', 'Everyone has signed the document ') + name);
   state.textContent = st === 'pending' && entry.who ? parts.filter(Boolean).length + t(' מתוך ', ' of ') + parts.length + t(' חתמו', ' signed') : SENT_LABEL[st] || st;
   state.dataset.state = st;
   actions.textContent = '';
-  if (st === 'signed') actions.append(rowButton(t('פתיחה והורדה', 'Open and download'), () => collect(entry), true, name));
-  if (st === 'ready') actions.append(rowButton(t('פתיחה והורדה', 'Open and download'), () => finishShared(entry), true, name));
-  if (st === 'expired') actions.append(rowButton(t('מחיקה', 'Delete'), () => cancelSent(entry), false, name));
-  if (st === 'pending' && entry.who) actions.append(rowButton(t('הקישורים', 'Links'), () => { showLinks(entry, '', true); openSheet('sendSheet'); }, false, name), rowButton(t('ביטול', 'Cancel'), () => cancelSent(entry), false, name));
-  else if (st === 'pending') actions.append(rowButton(t('העתקת הקישור', 'Copy link'), () => copyText(linkFor(entry)), false, name), rowButton(t('קוד לסריקה', 'QR code'), () => openCode(entry), false, name), rowButton(t('ביטול', 'Cancel'), () => cancelSent(entry), false, name));
+  const view = () => (st === 'ready' ? finishShared : collect)(entry), load = () => downloadSigned(entry, st === 'ready');
+  const look = () => viewWaiting(entry);
+  if (kept) actions.append(rowButton(t('הורדה שוב', 'Download again'), load, false, name), rowButton(t('צפייה', 'View'), view, false, name), rowButton(KEPT_YES, () => finishKept(entry), false, name));
+  else if (st === 'signed' || st === 'ready') actions.append(rowButton(t('הורדה', 'Download'), load, true, name), rowButton(t('צפייה', 'View'), view, false, name));
+  if (st === 'expired') actions.append(rowButton(t('צפייה', 'View'), look, false, name), rowButton(t('מחיקה', 'Delete'), () => askCancel(entry), false, name));
+  if (st === 'pending') actions.append(rowButton(t('צפייה', 'View'), look, false, name), rowButton(t('שליחה שוב', 'Send again'), () => { showLinks(entry, '', true); openSheet('sendSheet'); }, false, name), rowButton(t('ביטול', 'Cancel'), () => askCancel(entry), false, name));
   if (st === 'declined') actions.append(rowButton(t('הסרה מהרשימה', 'Remove from list'), () => forgetDeclined(entry), false, name));
   if (st === 'done' || st === 'gone') actions.append(rowButton(t('הסרה מהרשימה', 'Remove from list'), () => { dropSent(entry.id); renderSent(); }, false, name));
-  if (held) moveFocus(actions.querySelector('button') || $('sentRefresh'));
+  if (held) moveFocus((newly && answer.firstChild) || actions.querySelector('button') || $('sentRefresh'));
 }
 
 // The sender takes a document back: it is removed from the server and its link stops working.
@@ -2123,14 +2424,32 @@ async function removeFromServer(entry, signedCopy, replaced) {
   return false;
 }
 
+function askCancel(entry) {
+  const some = entry.parts && entry.parts.includes(true), name = entry.name || t('מסמך', 'Document');
+  if (lastState.get(entry.id) === 'expired') {
+    ask(t('למחוק את המסמך?', 'Delete this document?'), name + t(': המסמך והחתימות שהתקבלו יימחקו מהשרת. אי אפשר לשחזר אותם.', ': the document and the signatures already given will be deleted from the server. They cannot be restored.'), t('כן, למחוק', 'Yes, delete it'), t('להשאיר', 'Keep it'), () => cancelSent(entry));
+    return;
+  }
+  ask(t('לבטל את המסמך?', 'Cancel this document?'), name + t(': הקישור יפסיק לעבוד, והמסמך יימחק מהשרת', ': the link will stop working, and the document will be deleted from the server') + (some ? t(' עם החתימות שכבר התקבלו', ', along with the signatures already given') : '') + t('. אי אפשר לשחזר אותו.', '. It cannot be restored.'),
+    t('כן, לבטל', 'Yes, cancel it'), t('להשאיר', 'Keep it'), () => cancelSent(entry));
+}
+const given = entry => (entry.parts || []).filter(Boolean).length;
 async function cancelSent(entry) {
+  let gone = false;
+  const had = given(entry);
   busy(t('מוחק את המסמך מהשרת…', 'Deleting the document from the server…'));
   try {
-    if (await removeFromServer(entry)) { dropSent(entry.id); toast(t('המסמך נמחק מהשרת והקישור בוטל.', 'The document was deleted from the server and the link no longer works.')); }
+    // It may have been signed since the list was drawn. A signature is never thrown away without saying so.
+    const now = await sentState(entry);
+    if (now === 'signed' || now === 'ready') { toast(t('המסמך נחתם בינתיים, ולכן הוא לא נמחק. הוא מחכה לך ברשימה.', 'The document has been signed in the meantime, so it was not deleted. It waits for you in the list.')); return; }
+    if (now === 'declined') return;
+    if (given(entry) > had) { busy(''); askCancel(entry); return; }
+    if (await removeFromServer(entry)) { gone = true; dropSent(entry.id); toast(t('המסמך נמחק מהשרת והקישור בוטל.', 'The document was deleted from the server and the link no longer works.')); }
     else toast(t('לא הצלחתי למחוק את המסמך. בודקים את החיבור ומנסים שוב.', 'The document could not be deleted. Check your connection and try again.'));
   } finally {
     busy('');
     renderSent();
+    if (gone) moveFocus(placeTitle());
   }
 }
 
@@ -2146,13 +2465,26 @@ async function forgetDeclined(entry) {
   }
 }
 
-// The sender opens the signed copy. It stays on the server until the sender saves it.
-async function collect(entry) {
-  if (!libsReady()) return;
+/* The signed copy: {bytes, name, seal}, or null after saying what went wrong. It stays on the server until the
+   sender confirms it was saved. The last one is remembered while the page is open, so downloading it again is at once. */
+let lastSigned = null;      // {id, file}
+async function signedCopy(entry, join) {
+  if (!libsReady()) return null;
+  if (lastSigned && lastSigned.id === entry.id) return lastSigned.file;
+  const file = await (join ? joinShared : fetchSigned)(entry);
+  if (file) lastSigned = { id: entry.id, file };
+  return file;
+}
+async function fetchSigned(entry) {
   busy(t('מוריד את המסמך החתום…', 'Downloading the signed document…'));
   try {
-    const res = await api('GET', entry.id + '/signed', entry.owner);
-    if (!res.ok) { toast(t('המסמך החתום לא נמצא בשרת.', 'The signed document was not found on the server.')); renderSent(); return; }
+    let res;
+    for (const wait of [0, 2000, 4000]) {      // a new entry can be missed for a moment (see linkWaits)
+      if (wait) await sleep(wait);
+      res = await api('GET', entry.id + '/signed', entry.owner);
+      if (res.status !== 404) break;
+    }
+    if (!res.ok) { toast(t('המסמך החתום לא נמצא בשרת. אפשר לנסות שוב בעוד דקה.', 'The signed document was not found on the server. Try again in a minute.')); renderSent(); return null; }
     const file = await unseal(unb64u(entry.fileKey || entry.key), new Uint8Array(await res.arrayBuffer()));
     // The seal belongs to exactly this file, or it is worth nothing and is left out.
     const given = res.headers.get('X-Seal');
@@ -2160,36 +2492,96 @@ async function collect(entry) {
     if (given) {
       try { whole = await Seal.attach(file.bytes, given); seal = whole ? 'ok' : 'bad'; } catch (e) { console.error(e); }
     }
-    await showDocument(whole || file.bytes, file.name, { collect: entry, seal });
+    return { bytes: whole || file.bytes, name: file.name, seal };
   } catch (e) {
     console.error(e);
     toast(t('לא הצלחתי לפתוח את המסמך החתום.', 'The signed document could not be opened.'));
+    return null;
   } finally {
     busy('');
   }
+}
+
+// Opens the signed copy on the page. finishShared is the same for a document everyone has just signed.
+async function collect(entry) { await viewSigned(entry, await signedCopy(entry)); }
+async function finishShared(entry) { await viewSigned(entry, await signedCopy(entry, true)); }
+async function viewSigned(entry, file) {
+  if (!file) return;
+  busy(t('פותח את המסמך…', 'Opening the document…'));
+  try { await showDocument(file.bytes, file.name, { collect: entry, seal: file.seal }); if (entry.saved) { S.saved = true; updateChrome(); } }
+  catch (e) { console.error(e); toast(t('לא הצלחתי לפתוח את המסמך החתום.', 'The signed document could not be opened.')); }
+  finally { busy(''); }
+}
+
+// The sender looks at a document that still waits. The server does not take this for the signer opening it.
+async function viewWaiting(entry) {
+  if (!libsReady()) return;
+  busy(t('פותח את המסמך…', 'Opening the document…'));
+  try {
+    let res;
+    for (const wait of [0, 2000, 4000]) {      // a new entry can be missed for a moment (see linkWaits)
+      if (wait) await sleep(wait);
+      res = await api('GET', entry.id, entry.owner);
+      if (res.status !== 404) break;
+    }
+    // Signed, declined or taken back since the list was drawn: the list says which.
+    if (res.status === 410 || res.status === 404) { toast(t('המסמך כבר לא ממתין לחתימה. הרשימה מתעדכנת.', 'The document is no longer waiting for a signature. The list is being updated.')); renderSent(); return; }
+    if (!res.ok) throw new Error('not opened: ' + res.status);
+    const data = new Uint8Array(await res.arrayBuffer());
+    const file = await unseal(unb64u(entry.fileKey || entry.key), entry.who ? withoutKeys(data) : data);
+    await showDocument(file.bytes, file.name, { watch: entry });
+  } catch (e) {
+    console.error(e);
+    toast(t('לא הצלחתי לפתוח את המסמך. בודקים את החיבור ומנסים שוב.', 'The document could not be opened. Check your connection and try again.'));
+  } finally {
+    busy('');
+  }
+}
+
+// Straight from the list. A copy whose seal is wrong is shown with the warning, never just saved.
+async function downloadSigned(entry, join) {
+  const file = await signedCopy(entry, join);
+  if (!file) return;
+  if (file.seal === 'bad') { await viewSigned(entry, file); return; }
+  saveFile(file.bytes, file.name);
+  markKept(entry);
+  renderSent();
+}
+function markKept(entry) { keptAt = Date.now(); entry.saved = true; updateSent(entry.id, { saved: true }); }
+// The sender has the file: the copy on the server goes, and the document is finished.
+async function finishKept(entry) {
+  if (tooSoon()) return;
+  if (await deleteSigned(entry)) say(t('העותק שבשרת נמחק. המסמך החתום נמצא רק אצלך.', 'The copy on the server was deleted. The signed document is now only with you.'));
+  renderSent();
 }
 
 // Saves the signed copy on this device. The copy on the server is removed only after the sender
 // confirms the file arrived, because the page cannot tell whether a download succeeded.
 function collectOut() {
   downloadOut();
-  S.saved = true;
+  S.saved = true; markKept(S.collect);
   updateChrome();
+  moveFocus($('hint'));      // the question, not one of its answers
 }
 
 async function removeCollected() {
-  const entry = S.collect;
-  if (!entry || entry.done) return;
+  if (!S.collect || S.collect.done || tooSoon()) return;
+  await deleteSigned(S.collect);
+  updateChrome();
+}
+async function deleteSigned(entry) {
   busy(t('מוחק את העותק מהשרת…', 'Deleting the copy from the server…'));
   try {
     if (!await removeFromServer(entry, true)) throw new Error('not deleted');
     entry.done = true;
     updateSent(entry.id, { done: true });
+    lastSigned = null;
+    return true;
   } catch (e) {
     toast(t('לא הצלחתי למחוק כרגע. אפשר לנסות שוב, והעותק יימחק מעצמו, לכל היותר שבוע אחרי סוף התוקף של הקישור.', 'It could not be deleted right now. You can try again, and the copy will be deleted by itself, a week after the link’s time limit at most.'));
+    return false;
   } finally {
     busy('');
-    updateChrome();
   }
 }
 
@@ -2296,11 +2688,14 @@ function setPassword() {
   makeLink(text);
 }
 
+let routed = false;      // the first look at the address is the page opening: nothing moves then
 function route() {
   const m = LINK_RE.exec(location.hash);
   if (m) { dropPhotos(); openLink(m[1], m[2]); }
   else if (location.hash.startsWith('#d=')) restart(t('הקישור לא שלם. מעתיקים אותו שוב במלואו ומנסים שוב.', 'The link is incomplete. Copy the whole link and try again.'));
-  else renderSent();
+  else if (S.mode === 'home') { if (!location.hash || location.hash === '#my') { const was = here; showPlace(location.hash ? 'my' : 'home'); if (routed && was !== here) moveFocus(placeTitle()); } updateChrome(); renderSent(); }
+  // The browser's Back with a document open: the same question as the button on the page.
+  else if ((!location.hash || location.hash === '#my') && $('busy').hidden && !SHEETS.some(id => !$(id).hidden)) leave();
 }
 
 /* ---------- a document from photos ---------- */
@@ -2434,8 +2829,10 @@ function showPhotos() {
   if (pageWatcher) pageWatcher.disconnect();
   $('pages').textContent = '';
   Object.assign(S, { bytes: null, name: '', spots: [], who: [], cur: 0, mode: 'scan' });
-  $('home').hidden = $('work').hidden = true; $('scan').hidden = $('restart').hidden = false;
+  $('home').hidden = $('my').hidden = $('work').hidden = true; $('scan').hidden = $('restart').hidden = false;
   $('scanName').value = P.name === null ? t('מסמך סרוק', 'Scanned document') : P.name;
+  document.title = TITLE;
+  holdBack();
   drawPhotos();
   updateChrome();
   window.scrollTo(0, 0);
@@ -2708,8 +3105,10 @@ async function usePhotos() {
 function closeSend() {
   sendEntry = null; $('passShown').textContent = '';
   if (S.mode === 'home') { closeSheet('sendSheet'); return; }      // opened from the list of sent documents
-  $('sendSheet').hidden = true; shield(); restart();
+  $('sendSheet').hidden = true; shield(); restart(); toList();
 }
+// After sending: the place where the signed document will come back.
+function toList() { if (loadSent().length) goTo('my'); }      // without a list this browser keeps nothing
 
 $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => takeFiles(e.target));
@@ -2723,7 +3122,16 @@ $('cornerOk').addEventListener('click', saveCorners);
 $('cornerFind').addEventListener('click', findCorners);
 $('cornerAll').addEventListener('click', () => { corner.at = WHOLE_PHOTO.map(p => p.slice()); drawCorners(); say(t('הפינות הוזזו לקצות התמונה.', 'The corners moved to the edges of the photo.')); });
 $('cornerCancel').addEventListener('click', () => closeCorners());
-$('restart').addEventListener('click', restart);
+$('restart').addEventListener('click', leave);
+$('leaveGo').addEventListener('click', () => { closeSheet('leaveSheet'); askRun(); });
+$('leaveStay').addEventListener('click', () => closeSheet('leaveSheet'));
+for (const b of $('choice').querySelectorAll('[data-who]')) b.addEventListener('click', () => chooseWho(b.dataset.who));
+$('choiceEdit').addEventListener('click', openWho);
+$('sentSave').addEventListener('click', downloadOut);
+$('sentShare').addEventListener('click', shareOut);
+$('sentMore').addEventListener('click', restart);
+// Signed but not sent: the browser asks before the page is closed.
+window.addEventListener('beforeunload', e => { if (losing() && !sendEntry) { e.preventDefault(); e.returnValue = ''; } });
 $('padOk').addEventListener('click', padConfirm);
 $('padClear').addEventListener('click', padClear);
 $('padModeDraw').addEventListener('click', () => padMode(false));
@@ -2754,11 +3162,7 @@ $('sendCode').addEventListener('click', () => openCode(sendEntry));
 $('codeClose').addEventListener('click', closeCode);
 $('codeOpen').addEventListener('click', openSigned);
 $('codeNext').addEventListener('click', () => openCode(code.entry, code.next));
-$('passOpen').addEventListener('click', () => {
-  const open = $('passBox').hidden;
-  $('passBox').hidden = !open; $('passOpen').setAttribute('aria-expanded', String(open));
-  if (open) focusOn($('passNew'));
-});
+$('sendMore').addEventListener('click', () => openSendMore($('sendMoreBox').hidden));
 $('passSet').addEventListener('click', setPassword);
 $('passNew').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setPassword(); } });
 $('passGo').addEventListener('click', tryPassword);
@@ -2774,12 +3178,19 @@ document.addEventListener('keydown', e => {
   else if (!$('sendSheet').hidden) closeSend();
   else if (!$('addSheet').hidden) closeAdd();
   else if (!$('moreSheet').hidden) closeMore();
+  else if (!$('leaveSheet').hidden) closeSheet('leaveSheet');
   else if (!$('noSheet').hidden) closeNo();
   else if (!$('whoSheet').hidden) closeWho();
   else if (!$('fillSheet').hidden) closeFill();
   else if (!$('passSheet').hidden) { closePassword(); restart(); }
 });
+for (const [id, to] of [['goHome', 'home'], ['goMy', 'my'], ['footMy', 'my']]) $(id).addEventListener('click', e => {
+  if (S.mode !== 'home' || e.ctrlKey || e.metaKey || e.shiftKey) return;      // a new tab, as the link says
+  e.preventDefault(); goTo(to);
+});
 $('sentRefresh').addEventListener('click', renderSent);
+$('sentNew').addEventListener('click', () => $('file').click());
+$('sentMoreRows').addEventListener('click', () => { sentAll = !sentAll; arrangeSent(); });
 // The footer keeps clear of the action bar, whatever the bar's height.
 if (sizes) { sizes.observe($('dock')); sizes.observe($('top')); }
 window.addEventListener('resize', clearOfBar);
@@ -2803,6 +3214,8 @@ if (typeof pdfjsLib !== 'undefined') {
 if (AT_OLD && !loadSent().length) location.replace(MAIN + location.pathname + location.hash);
 else {
   $('moved').hidden = !AT_OLD;
+  if (AT_OLD && !location.hash) history.replaceState(null, '', '#my');      // nothing else is done at the old address
   updateChrome();
   route();
+  routed = true;
 }

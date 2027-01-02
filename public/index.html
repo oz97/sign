@@ -26,17 +26,42 @@
 <header class="top" id="top">
   <div class="row">
     <h1><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="mark-tab" d="M4 7h22l11 13-11 13H4z"/><path class="mark-ink" d="M29 18c-3-6-8-5-8 0s5 5 6 0c-3-5-7-3-9 1-1 4-4 4-4 0-1-3-4-1-5 4"/></svg><span>חתימה על מסמך</span></h1>
+    <nav id="places" aria-label="ניווט" hidden>
+      <a href="/" id="goHome" aria-current="page">דף הבית</a>
+      <a href="#my" id="goMy">המסמכים שלי<span class="count" id="myCount" aria-hidden="true" hidden></span><span class="sr-only" id="myCountText"></span></a>
+    </nav>
     <div class="tools">
       <a class="btn small lang" id="lang" href="/en/" lang="en" hreflang="en">English</a>
       <button class="btn small" id="restart" hidden>מסמך אחר</button>
     </div>
   </div>
+  <ol id="steps" role="list" aria-label="השלבים" hidden></ol>
   <div class="hint-row">
     <p id="hint" tabindex="-1" hidden></p>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
+  <div id="my" hidden>
+    <div class="sent-head">
+      <h2 id="sentTitle" tabindex="-1">המסמכים שלי</h2>
+      <div class="sent-do">
+        <button class="btn small primary" id="sentNew">מסמך חדש</button>
+        <button class="btn small quiet" id="sentRefresh" hidden>רענון</button>
+      </div>
+    </div>
+    <section id="sent" aria-labelledby="sentTitle" hidden>
+      <ul id="sentList" role="list"></ul>
+      <button class="btn small quiet" id="sentMoreRows" aria-expanded="false" aria-controls="sentList" hidden></button>
+      <p class="fine">הרשימה שמורה רק בדפדפן הזה, ומתעדכנת לבד, לפעמים רק אחרי כדקה. את המסמך החתום מקבלים כאן, במכשיר שממנו נשלח הקישור.</p>
+      <p class="fine" id="moved" hidden>האתר עבר לכתובת <a href="https://easysignlink.com/" dir="ltr">easysignlink.com</a>. המסמכים שברשימה הזאת נשארים כאן, ומסמכים חדשים כדאי לשלוח משם.</p>
+    </section>
+    <div id="myEmpty" hidden>
+      <p class="big">עוד אין כאן מסמכים</p>
+      <p>אחרי ששולחים מסמך לחתימה הוא מופיע כאן: רואים אם כבר חתמו, ומורידים את המסמך החתום. הרשימה שמורה רק בדפדפן ובמכשיר שמהם נשלח המסמך.</p>
+    </div>
+  </div>
+
   <div id="home">
     <section class="hero" aria-labelledby="homeTitle">
       <div class="hero-in">
@@ -83,16 +108,6 @@
       </div>
     </section>
 
-    <section id="sent" aria-labelledby="sentTitle" hidden>
-      <div class="sent-head">
-        <h3 id="sentTitle">מסמכים ששלחתי</h3>
-        <button class="btn small" id="sentRefresh">רענון</button>
-      </div>
-      <ul id="sentList"></ul>
-      <p class="fine">הרשימה שמורה רק בדפדפן הזה. את המסמך החתום מקבלים כאן, במכשיר שממנו נשלח הקישור.</p>
-      <p class="fine" id="moved" hidden>האתר עבר לכתובת <a href="https://easysignlink.com/" dir="ltr">easysignlink.com</a>. המסמכים שברשימה הזאת נשארים כאן, ומסמכים חדשים כדאי לשלוח משם.</p>
-    </section>
-
     <section class="steps" aria-labelledby="stepsTitle">
       <h3 id="stepsTitle">איך זה עובד</h3>
       <ol role="list">
@@ -105,7 +120,7 @@
             <path d="M196 146l0 36 9-8 7 15 8-4-7-14h12z" fill="#10184a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
           </svg>
           <strong>מסמנים איפה לחתום</strong>
-          <span>נוגעים במסמך במקום שבו צריכה להיות החתימה. אפשר להוסיף גם תאריך, שם, מספר זהות, טקסט וסימון V.</span>
+          <span>בוחרים מי חותם, ונוגעים במסמך במקום שבו צריכה להיות החתימה. אפשר להוסיף גם תאריך, שם, מספר זהות, טקסט וסימון V.</span>
         </li>
         <li>
           <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
@@ -125,7 +140,7 @@
             <circle cx="236" cy="50" r="27" fill="#ff6b47"/><path d="M223 51l9 9 17-19" fill="none" stroke="#10184a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <strong>מקבלים מסמך חתום</strong>
-          <span>החתימה נעשית באצבע, בעכבר או בהקלדת השם, והמסמך החתום מופיע אצלך.</span>
+          <span>החתימה נעשית באצבע, בעכבר או בהקלדת השם, והמסמך החתום מחכה לך ב"המסמכים שלי". נשאר להוריד אותו.</span>
         </li>
       </ol>
     </section>
@@ -147,7 +162,7 @@
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M9 13h30M19 13V8h10v5M13 13l2 28h18l2-28M21 21v12M27 21v12"/></svg>
             <strong>אחרי החתימה</strong>
-            <span>העותק שממתין לחתימה נמחק אחרי שחותמים, והעותק החתום נמחק אחרי שמורידים אותו. מה שלא טופל נמחק מעצמו, לכל היותר שבוע אחרי סוף התוקף של הקישור.</span>
+            <span>העותק שממתין לחתימה נמחק אחרי שחותמים, והעותק החתום נמחק אחרי שמורידים אותו ומאשרים את המחיקה. מה שלא טופל נמחק מעצמו, לכל היותר שבוע אחרי סוף התוקף של הקישור.</span>
           </li>
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5l15 6v12c0 10-6 16-15 20-9-4-15-10-15-20V11z"/><path d="M17 24l5 5 9-10"/></svg>
@@ -181,9 +196,29 @@
   </section>
 
   <section id="work" aria-label="המסמך" hidden>
+    <div id="sentOk" role="group" aria-labelledby="sentOkTitle" hidden>
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24"/><path d="M14 25l7 7 14-16"/></svg>
+      <h2 id="sentOkTitle" tabindex="-1"></h2>
+      <p id="sentOkText"></p>
+      <p class="fine" id="sentOkSeal" hidden>בעמוד האחרון של העותק יש אישור חתימה.</p>
+      <div class="actions">
+        <button class="btn" id="sentSave">הורדת עותק</button>
+        <button class="btn" id="sentShare" hidden>שיתוף עותק</button>
+      </div>
+      <button class="btn quiet" id="sentMore"></button>
+    </div>
     <div id="note" role="group" aria-labelledby="noteTitle" hidden>
       <h2 id="noteTitle">הודעה מהשולח</h2>
       <p id="noteText" dir="auto"></p>
+    </div>
+    <div id="choice" role="group" aria-labelledby="choiceTitle" hidden>
+      <h2 id="choiceTitle">מי חותם?</h2>
+      <div class="modes">
+        <button class="btn small" data-who="one" aria-pressed="true">אדם אחד</button>
+        <button class="btn small" data-who="many" aria-pressed="false">כמה אנשים</button>
+        <button class="btn small" data-who="me" aria-pressed="false">אני</button>
+      </div>
+      <p id="choiceWho" hidden><span id="choiceNames" dir="auto"></span> <button class="btn small quiet" id="choiceEdit">שינוי השמות</button></p>
     </div>
     <div id="pages" dir="ltr"></div>
   </section>
@@ -207,6 +242,7 @@
 
 <footer class="site" id="siteFooter">
   <nav class="legal" aria-label="מידע על האתר">
+    <a href="#my" id="footMy">המסמכים שלי</a>
     <a href="/verify">בדיקת מסמך חתום</a>
     <a href="/privacy">מדיניות פרטיות</a>
     <a href="/terms">תנאי שימוש</a>
@@ -216,6 +252,7 @@
 
 <div class="sheet" id="padSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="padTitle" tabindex="-1">
+    <p class="step-of" id="padStep">שלב 2 מתוך 3</p>
     <h2 id="padTitle">החתימה שלך</h2>
     <div class="modes" role="group" aria-label="איך לחתום">
       <button class="btn small" id="padModeDraw" aria-pressed="true">ציור</button>
@@ -231,7 +268,7 @@
       <div id="padTyped"><img id="padTypedImg" alt="" hidden></div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="padOk">אישור</button>
+      <button class="btn primary" id="padOk">המשך</button>
       <button class="btn" id="padClear">ניקוי</button>
       <button class="btn" id="padCancel">ביטול</button>
     </div>
@@ -294,6 +331,7 @@
 
 <div class="sheet" id="fillSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="fillTitle" aria-describedby="fillText" tabindex="-1">
+    <p class="step-of" id="fillStep" hidden>שלב 2 מתוך 3</p>
     <h2 id="fillTitle">פרטים למילוי</h2>
     <p id="fillText">הפרטים ייכנסו למקומות שסומנו במסמך.</p>
     <div id="fillList"></div>
@@ -306,7 +344,7 @@
 
 <div class="sheet" id="moreSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="moreTitle" tabindex="-1">
-    <h2 id="moreTitle">הודעה ותוקף</h2>
+    <h2 id="moreTitle">אפשרויות</h2>
     <label for="moreNote">הודעה למי שחותם (לא חובה)</label>
     <textarea class="field" id="moreNote" rows="4" maxlength="500" dir="auto" aria-describedby="moreHelp"></textarea>
     <p class="fine" id="moreHelp">עד 500 תווים. ההודעה מוצפנת יחד עם המסמך, ומופיעה רק אצל מי שפותח את הקישור. היא לא תישאר במסמך החתום.</p>
@@ -318,9 +356,24 @@
       <button class="btn small" data-days="30" aria-pressed="false">30 יום</button>
     </div>
     <p class="fine" id="daysHelp">כשהתוקף נגמר אי אפשר לחתום יותר, והמסמך נמחק מהשרת.</p>
+    <label for="morePass" class="label">סיסמה לפתיחת המסמך (לא חובה)</label>
+    <input class="field" id="morePass" type="text" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="morePassHelp morePassError">
+    <p id="morePassError" class="pass-error" hidden></p>
+    <p class="fine" id="morePassHelp">8 תווים לפחות, למשל שתי מילים ומספר. שולחים אותה בנפרד מהקישור. היא לא נשמרת באתר, ואי אפשר לשחזר אותה.</p>
     <div class="actions">
       <button class="btn primary" id="moreSave">אישור</button>
       <button class="btn" id="moreCancel">ביטול</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="leaveSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="leaveTitle" aria-describedby="leaveText" tabindex="-1">
+    <h2 id="leaveTitle">לעזוב את המסמך?</h2>
+    <p id="leaveText"></p>
+    <div class="actions">
+      <button class="btn primary" id="leaveStay">להישאר כאן</button>
+      <button class="btn" id="leaveGo"></button>
     </div>
   </div>
 </div>
@@ -341,30 +394,37 @@
 
 <div class="sheet" id="sendSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sendTitle" aria-describedby="sendText" tabindex="-1">
+    <p class="step-of" id="sendStep">שלב 2 מתוך 3</p>
     <h2 id="sendTitle">הקישור מוכן</h2>
-    <p id="sendText">שולחים את הקישור למי שצריך לחתום. אחרי החתימה המסמך החתום יופיע אצלך, ברשימה "מסמכים ששלחתי".</p>
-    <label for="linkText" class="sr-only">הקישור לשליחה</label>
-    <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
+    <p id="sendText">שולחים את הקישור למי שצריך לחתום. אחרי החתימה המסמך החתום יופיע אצלך, ב"המסמכים שלי".</p>
+    <div id="ways" class="ways">
+      <button class="btn way primary" id="sendShare"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span class="txt"><strong>שליחה בהודעה</strong> <small>בוואטסאפ, במייל או ב־SMS</small></span></button>
+      <button class="btn way" id="sendCopy"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 9h11v11H9zM15 9V4H4v11h5"/></svg><span class="txt"><strong>העתקת הקישור</strong> <small>ומדביקים איפה שנוח</small></span></button>
+      <button class="btn way" id="sendCode"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg><span class="txt"><strong>סריקה בטלפון</strong> <small>כשמי שחותם נמצא לידך</small></span></button>
+    </div>
     <ul id="linkList" role="list" hidden></ul>
     <p class="fine"><span id="until"></span><span id="anyone">כל מי שמחזיק בו יכול לפתוח את המסמך ולחתום עליו.</span></p>
-    <button class="btn" id="passOpen" aria-expanded="false" aria-controls="passBox">הגנה בסיסמה</button>
-    <div id="passBox" hidden>
-      <label for="passNew">סיסמה לפתיחת המסמך (8 תווים לפחות)</label>
-      <div class="field-row">
-        <input class="field" id="passNew" type="text" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passHelp">
-        <button class="btn" id="passSet">הפעלה</button>
-      </div>
-      <p class="fine" id="passHelp">הפעלת הסיסמה מחליפה את הקישור. אם כבר שלחת אותו, צריך לשלוח את החדש. סיסמה טובה: שתי מילים ומספר, לא תאריך או מספר טלפון.</p>
-    </div>
     <p id="passDone" class="pass-done" tabindex="-1" hidden>הקישור מוגן בסיסמה: <strong id="passShown" dir="auto"></strong><br>שולחים אותה בנפרד מהקישור, למשל בשיחת טלפון. היא לא נשמרת באתר, ואי אפשר לשחזר אותה.</p>
-    <p id="oldNote" class="warn" hidden>הקישור הקודם, בלי הסיסמה, עדיין פעיל. אפשר לבטל אותו ברשימה "מסמכים ששלחתי".</p>
+    <p id="oldNote" class="warn" hidden>הקישור הקודם, בלי הסיסמה, עדיין פעיל. אפשר לבטל אותו ב"המסמכים שלי".</p>
     <p id="linkNote" class="warn" hidden>הקישור הזה מקומי. הוא יעבוד אצל אחרים רק אחרי שהאתר יעלה לאינטרנט.</p>
     <p id="keepNote" class="warn" hidden>הדפדפן הזה לא שומר נתונים, ולכן המסמך החתום לא יחזור לכאן. החותם יוכל לשמור עותק ולשלוח לך אותו.</p>
+    <button class="btn quiet" id="sendMore" aria-expanded="false" aria-controls="sendMoreBox"></button>
+    <div id="sendMoreBox" hidden>
+      <div id="linkBox">
+        <label for="linkText">הקישור לשליחה</label>
+        <textarea id="linkText" readonly rows="3" dir="ltr" spellcheck="false"></textarea>
+      </div>
+      <div id="passBox">
+        <label for="passNew">סיסמה לפתיחת המסמך (8 תווים לפחות)</label>
+        <div class="field-row">
+          <input class="field" id="passNew" type="text" maxlength="100" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passHelp">
+          <button class="btn" id="passSet">הפעלה</button>
+        </div>
+        <p class="fine" id="passHelp">הפעלת הסיסמה מחליפה את הקישור. אם כבר שלחת אותו, צריך לשלוח את החדש. סיסמה טובה: שתי מילים ומספר, לא תאריך או מספר טלפון.</p>
+      </div>
+    </div>
     <div class="actions">
-      <button class="btn primary" id="sendShare">שיתוף הקישור</button>
-      <button class="btn" id="sendCopy">העתקת הקישור</button>
-      <button class="btn" id="sendCode">הצגת קוד לסריקה</button>
-      <button class="btn" id="sendClose">סיום</button>
+      <button class="btn" id="sendClose">סיימתי</button>
     </div>
   </div>
 </div>
@@ -379,7 +439,7 @@
     <p id="codeState"></p>
     <p class="fine" id="codeCare">כל מי שסורק או מצלם את הקוד יכול לפתוח את הקישור, כמו מי שקיבל אותו בהודעה.</p>
     <div class="actions">
-      <button class="btn primary" id="codeOpen" hidden>פתיחה והורדה</button>
+      <button class="btn primary" id="codeOpen" hidden>פתיחת המסמך החתום</button>
       <button class="btn primary" id="codeNext" hidden></button>
       <button class="btn" id="codeClose">סגירה</button>
     </div>
