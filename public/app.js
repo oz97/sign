@@ -66,7 +66,7 @@ function say(text) {
   setTimeout(() => { live.textContent = text; }, 60);
 }
 
-const SHEETS = ['padSheet', 'sendSheet', 'passSheet', 'addSheet', 'fillSheet', 'whoSheet', 'cornerSheet', 'moreSheet', 'noSheet'];
+const SHEETS = ['padSheet', 'sendSheet', 'passSheet', 'addSheet', 'fillSheet', 'whoSheet', 'cornerSheet', 'moreSheet', 'noSheet', 'codeSheet'];
 
 // While a dialog or the "working" screen is up, the rest of the page takes no keyboard or
 // screen-reader focus.
@@ -1474,11 +1474,12 @@ function showLinks(entry, password, kept) {
     name.dir = 'auto';
     if (navigator.share) row.append(rowButton(t('שיתוף', 'Share'), () => shareLink(link), true, one.name));
     row.append(rowButton(t('העתקת הקישור', 'Copy link'), () => copyText(link), !navigator.share, one.name),
+      rowButton(t('קוד לסריקה', 'QR code'), () => openCode(entry, one), false, one.name),
       rowButton(t('חתימה במכשיר הזה', 'Sign on this device'), () => { closeSend(); location.hash = '#d=' + entry.id + '.' + one.key; }, false, one.name));
     li.append(name, row);
     list.append(li);
   }
-  $('sendShare').hidden = several || !navigator.share; $('sendCopy').hidden = several;
+  $('sendShare').hidden = several || !navigator.share; $('sendCopy').hidden = $('sendCode').hidden = several;
   $('sendCopy').classList.toggle('primary', !navigator.share);
   $('linkNote').hidden = !local;
   $('keepNote').hidden = kept;
@@ -1489,6 +1490,100 @@ function showLinks(entry, password, kept) {
   $('passOpen').hidden = locked || S.mode === 'home'; $('passOpen').setAttribute('aria-expanded', 'false');
   $('passBox').hidden = true; $('passNew').value = ''; $('oldNote').hidden = true;
   $('passDone').hidden = !password; $('passShown').textContent = password;
+}
+
+/* Signing face to face: the link as a code on this screen, scanned with the other person's phone.
+   While it is shown the server is asked often whether the document was signed. */
+let code = null;      // {entry, one, back, timer, since}: one is the signer the code is for, back is what to return to
+
+function openCode(entry, one) {
+  const fromSend = !$('sendSheet').hidden;
+  const back = code ? code.back : { send: fromSend, button: document.activeElement, sheetFrom };
+  endCode();
+  code = { entry, one, back, since: Date.now(), timer: 0 };
+  $('codeBox').textContent = '';
+  $('codeBox').append(QR.draw(one ? linkFor(one, entry.id) : linkFor(entry)));
+  $('codeFor').hidden = !one; $('codeName').textContent = one ? one.name : '';
+  $('codePass').hidden = !hasPassword(entry);
+  for (const id of ['codeText', 'codeBox', 'codeCare']) $(id).hidden = false;
+  $('codeOpen').hidden = $('codeNext').hidden = true;
+  $('codeTitle').textContent = t('סורקים וחותמים', 'Scan and sign');
+  codeSays('pending', t('ממתין לחתימה. המסך יתעדכן לבד, לפעמים רק אחרי כדקה.', 'Waiting for the signature. This screen updates by itself, sometimes only after about a minute.'));
+  $('sendSheet').hidden = true; $('codeSheet').hidden = false;
+  const panel = $('codeSheet').querySelector('.panel');
+  panel.scrollTop = 0; panel.setAttribute('aria-describedby', 'codeText');
+  shield();
+  moveFocus(panel);
+  watchCode();
+}
+// name: whose signature came in, in an element of its own so that two writing directions do not mix.
+function codeSays(state, text, name, rest) {
+  $('codeState').dataset.state = state; $('codeState').textContent = text;
+  if (name) $('codeState').append(el('bdi', '', name), rest);
+}
+function endCode() { if (code) clearTimeout(code.timer); code = null; }
+
+// Asks again every 3 seconds, and less often when it takes long. Nothing is asked while the page is hidden.
+async function watchCode() {
+  const now = code;
+  if (!now) return;
+  clearTimeout(now.timer);
+  if (document.hidden) return;
+  const st = await sentState(now.entry);
+  if (code !== now || showCode(st)) return;
+  const waited = Date.now() - now.since;
+  clearTimeout(now.timer);
+  now.timer = setTimeout(watchCode, waited < 5 * 60000 ? 3000 : waited < 20 * 60000 ? 10000 : 30000);
+}
+
+// Shows what came back; true when there is nothing more to wait for.
+function showCode(st) {
+  const { entry, one } = code, parts = entry.parts || [], all = st === 'signed' || st === 'ready';
+  if (st === 'error') { codeSays('error', t('אין חיבור לשרת. מנסה שוב…', 'Cannot reach the server. Trying again…')); return false; }
+  const mine = one && st === 'pending' && parts[entry.who.indexOf(one)];
+  if (!all && !mine && (st === 'pending' || st === 'checking')) {
+    if ($('codeState').dataset.state === 'error') codeSays('pending', t('ממתין לחתימה.', 'Waiting for the signature.'));
+    return false;
+  }
+  const next = mine ? entry.who.find((_, i) => !parts[i]) : null;
+  const text = st === 'signed' ? t('המסמך נחתם.', 'The document has been signed.') : st === 'ready' ? t('כולם חתמו על המסמך.', 'Everyone has signed the document.')
+    : mine ? t('נוספה חתימה: ', 'New signature: ')
+      : st === 'declined' ? t('הגיע סירוב לחתום. הפרטים ברשימה "מסמכים ששלחתי".', 'Someone declined to sign. The details are under “Documents I sent”.')
+        : t('הקישור כבר לא בתוקף.', 'This link no longer works.');
+  $('codeTitle').textContent = all || mine ? t('נחתם', 'Signed') : t('הקוד כבר לא פעיל', 'This code no longer works');
+  for (const id of ['codeText', 'codeBox', 'codeCare', 'codePass']) $(id).hidden = true;
+  $('codeOpen').hidden = !all;
+  $('codeNext').hidden = !next;
+  if (next) { $('codeNext').textContent = t('הקוד של ', 'Code for ') + next.name; code.next = next; }
+  $('codeFor').hidden = true;
+  if (mine) codeSays('signed', text, one.name, ' (' + parts.filter(Boolean).length + t(' מתוך ', ' of ') + entry.who.length + ')');
+  else codeSays(all ? 'signed' : 'over', text);
+  code.over = all || (!mine && st !== 'pending');
+  const panel = $('codeSheet').querySelector('.panel');
+  panel.setAttribute('aria-describedby', 'codeState');
+  moveFocus(panel);
+  say($('codeState').textContent);
+  return true;
+}
+
+// Back to where the code was opened from. A finished document has nothing left to send, so then it is the list.
+function closeCode() {
+  const { back, over } = code;
+  endCode();
+  $('codeSheet').hidden = true;
+  sheetFrom = back.sheetFrom;
+  if (back.send && !over) { $('sendSheet').hidden = false; shield(); moveFocus(back.button); return; }
+  sendEntry = null; $('passShown').textContent = '';
+  shield();
+  if (S.mode !== 'home') { restart(); return; }
+  renderSent();
+  moveFocus(() => (back.button.isConnected && !back.button.closest('[hidden]') ? back.button : $('sentRefresh')));
+}
+function openSigned() {
+  const { entry } = code;
+  code.over = true;
+  closeCode();
+  (entry.who ? finishShared : collect)(entry);
 }
 
 // With a password, a new link is made and the one without is cancelled.
@@ -2000,7 +2095,7 @@ function showSentState(li, entry, st) {
   if (st === 'ready') actions.append(rowButton(t('פתיחה והורדה', 'Open and download'), () => finishShared(entry), true, name));
   if (st === 'expired') actions.append(rowButton(t('מחיקה', 'Delete'), () => cancelSent(entry), false, name));
   if (st === 'pending' && entry.who) actions.append(rowButton(t('הקישורים', 'Links'), () => { showLinks(entry, '', true); openSheet('sendSheet'); }, false, name), rowButton(t('ביטול', 'Cancel'), () => cancelSent(entry), false, name));
-  else if (st === 'pending') actions.append(rowButton(t('העתקת הקישור', 'Copy link'), () => copyText(linkFor(entry)), false, name), rowButton(t('ביטול', 'Cancel'), () => cancelSent(entry), false, name));
+  else if (st === 'pending') actions.append(rowButton(t('העתקת הקישור', 'Copy link'), () => copyText(linkFor(entry)), false, name), rowButton(t('קוד לסריקה', 'QR code'), () => openCode(entry), false, name), rowButton(t('ביטול', 'Cancel'), () => cancelSent(entry), false, name));
   if (st === 'declined') actions.append(rowButton(t('הסרה מהרשימה', 'Remove from list'), () => forgetDeclined(entry), false, name));
   if (st === 'done' || st === 'gone') actions.append(rowButton(t('הסרה מהרשימה', 'Remove from list'), () => { dropSent(entry.id); renderSent(); }, false, name));
   if (held) moveFocus(actions.querySelector('button') || $('sentRefresh'));
@@ -2655,6 +2750,10 @@ $('noCancel').addEventListener('click', closeNo);
 $('sendShare').addEventListener('click', () => shareLink(sendLink));
 $('sendCopy').addEventListener('click', () => copyText(sendLink));
 $('sendClose').addEventListener('click', closeSend);
+$('sendCode').addEventListener('click', () => openCode(sendEntry));
+$('codeClose').addEventListener('click', closeCode);
+$('codeOpen').addEventListener('click', openSigned);
+$('codeNext').addEventListener('click', () => openCode(code.entry, code.next));
 $('passOpen').addEventListener('click', () => {
   const open = $('passBox').hidden;
   $('passBox').hidden = !open; $('passOpen').setAttribute('aria-expanded', String(open));
@@ -2671,6 +2770,7 @@ document.addEventListener('keydown', e => {
   if (!$('toast').hidden && $('toast').querySelector('button')) { hideToast(); return; }
   if (!$('padSheet').hidden) closePad();
   else if (!$('cornerSheet').hidden) closeCorners();
+  else if (!$('codeSheet').hidden) closeCode();
   else if (!$('sendSheet').hidden) closeSend();
   else if (!$('addSheet').hidden) closeAdd();
   else if (!$('moreSheet').hidden) closeMore();
@@ -2684,7 +2784,7 @@ $('sentRefresh').addEventListener('click', renderSent);
 if (sizes) { sizes.observe($('dock')); sizes.observe($('top')); }
 window.addEventListener('resize', clearOfBar);
 window.addEventListener('hashchange', route);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.mode === 'home') renderSent(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (S.mode === 'home') renderSent(); watchCode(); });
 
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => {

@@ -280,6 +280,15 @@ html.a11y-contrast #tools[class^="by"] .tool { background: #000; border-color: #
 #linkList li { border: 1.5px solid var(--edge); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
 #linkList strong { overflow-wrap: anywhere; }
 #linkList .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The code is dark on white in every display mode: readers need it that way. */
+#codeBox { width: min(100%, 20rem, max(58vh, 14rem)); margin: 0 auto 14px; background: #fff; border: 1.5px solid var(--edge); border-radius: 18px; padding: 4px; overflow: hidden; }
+#codeBox svg { display: block; width: 100%; height: auto; forced-color-adjust: none; }
+.panel #codeFor { color: var(--ink); overflow-wrap: anywhere; }
+.panel p#codeState { color: var(--ink); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.panel p#codeState[data-state="error"] { color: var(--wait); }
+.panel p#codeState[data-state="signed"] { color: var(--ok); font-size: 1.1875rem; text-align: start; }
+.panel p#codeState[data-state="over"] { text-align: start; }
+#codeNext { overflow-wrap: anywhere; }
 #sentList .people { list-style: none; padding: 0; margin-top: 8px !important; font-size: 0.9375rem; color: var(--ink); }
 #sentList .people li { display: block; background: none; border: 0; border-radius: 0; padding: 0; overflow-wrap: anywhere; }
 #sentList .answer { grid-column: 1 / -1; font-size: 0.9375rem; min-width: 0; }

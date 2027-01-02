@@ -113,7 +113,7 @@
             <g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"><path d="M152 104l-10 10a17 17 0 0 1-24-24l16-16a17 17 0 0 1 24 0"/><path d="M168 82l10-10a17 17 0 0 1 24 24l-16 16a17 17 0 0 1-24 0" transform="translate(0 2)"/></g>
           </svg>
           <strong>Send one link</strong>
-          <span>By WhatsApp, email or any other way. When several people sign, each has their own link.</span>
+          <span>By WhatsApp, email or any other way. Someone next to you can scan a code from your screen. When several people sign, each has their own link.</span>
         </li>
         <li>
           <svg viewBox="0 0 320 190" aria-hidden="true" focusable="false">
@@ -363,7 +363,25 @@
     <div class="actions">
       <button class="btn primary" id="sendShare">Share link</button>
       <button class="btn" id="sendCopy">Copy link</button>
+      <button class="btn" id="sendCode">Show QR code</button>
       <button class="btn" id="sendClose">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="codeSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="codeTitle" aria-describedby="codeText" tabindex="-1">
+    <h2 id="codeTitle">Scan and sign</h2>
+    <p id="codeFor" hidden>Code for: <strong id="codeName" dir="auto"></strong></p>
+    <p id="codeText">Point the signer’s phone camera at the code, then tap the link that appears.</p>
+    <div id="codeBox" role="img" aria-label="QR code that opens the document for signing"></div>
+    <p id="codePass" class="pass-done" hidden>This document has a password. Tell it to the person who scanned the code.</p>
+    <p id="codeState"></p>
+    <p class="fine" id="codeCare">Anyone who scans or photographs the code can open the link, just like someone who received it in a message.</p>
+    <div class="actions">
+      <button class="btn primary" id="codeOpen" hidden>Open and download</button>
+      <button class="btn primary" id="codeNext" hidden></button>
+      <button class="btn" id="codeClose">Close</button>
     </div>
   </div>
 </div>
@@ -393,6 +411,7 @@
 <script src="/vendor/pdfjs/pdf.min.js"></script>
 <script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
 <script src="/seal.js"></script>
+<script src="/qr.js"></script>
 <script src="/app.js"></script>
 <script src="/stats.js"></script>
 </body>
